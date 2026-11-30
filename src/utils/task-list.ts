@@ -15,13 +15,13 @@ export function filterTasksByStatus(
       !task.isCompleted
       && task.status === "active"
       && !!task.dueDate
-      && extractLocalDate(task.dueDate) <= today,
+      && extractLocalDate(task.dueDate) < today,
     );
   }
   return tasks.filter((task) =>
     !task.isCompleted
     && task.status === "active"
-    && (!task.dueDate || extractLocalDate(task.dueDate) > today),
+    && (!task.dueDate || extractLocalDate(task.dueDate) >= today),
   );
 }
 

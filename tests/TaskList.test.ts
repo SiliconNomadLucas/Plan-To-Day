@@ -26,9 +26,40 @@ describe("task list selection", () => {
     const tasks = [noDeadline, future, dueToday, overdue, completed];
 
     expect(filterTasksByStatus(tasks, "active", "2026-11-10").map((task) => task.id))
-      .toEqual(["no-deadline", "future"]);
+      .toEqual(["no-deadline", "future", "today"]);
     expect(filterTasksByStatus(tasks, "overdue", "2026-11-10").map((task) => task.id))
-      .toEqual(["today", "overdue"]);
+      .toEqual(["overdue"]);
+  });
+
+  it("classifies daily recurrence instances by each instance date", () => {
+    const yesterday = createTask({
+      id: "exercise-yesterday",
+      title: "运动30min",
+      recurrence: "daily",
+      recurrenceGroupId: "exercise-series",
+      dueDate: "2026-11-09T10:00:00",
+    });
+    const today = createTask({
+      id: "exercise-today",
+      title: "运动30min",
+      recurrence: "daily",
+      recurrenceGroupId: "exercise-series",
+      dueDate: "2026-11-10T10:00:00",
+    });
+    const tomorrow = createTask({
+      id: "exercise-tomorrow",
+      title: "运动30min",
+      recurrence: "daily",
+      recurrenceGroupId: "exercise-series",
+      dueDate: "2026-11-11T10:00:00",
+    });
+    const tasks = [yesterday, today, tomorrow];
+
+    const visible = hideFutureRecurrenceInstances(tasks, "2026-11-10");
+    expect(filterTasksByStatus(visible, "active", "2026-11-10").map((task) => task.id))
+      .toEqual(["exercise-today"]);
+    expect(filterTasksByStatus(visible, "overdue", "2026-11-10").map((task) => task.id))
+      .toEqual(["exercise-yesterday"]);
   });
 
   it("hides future instances while an earlier instance is pending", () => {
