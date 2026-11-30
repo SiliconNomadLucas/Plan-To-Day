@@ -53,4 +53,26 @@ describe("AIRecommendationView", () => {
     expect(Reflect.get(accept, "disabled")).toBe(false);
     expect(root.find((element) => element.className.includes("todo-ai-card-title"))).toBeDefined();
   });
+
+  it("keeps only the latest results when date changes trigger overlapping refreshes", async () => {
+    const root = new TestElement();
+    let resolveFirst!: (items: { id: string; title: string; note: string; listId: string; tags: string[]; isImportant: boolean; durationMinutes: number }[]) => void;
+    let resolveSecond!: (items: { id: string; title: string; note: string; listId: string; tags: string[]; isImportant: boolean; durationMinutes: number }[]) => void;
+    let count = 0;
+    const view = new AIRecommendationView({} as never, root as unknown as HTMLElement);
+    view.open([], () => new Promise((resolve) => {
+      count++;
+      if (count === 1) resolveFirst = resolve;
+      else resolveSecond = resolve;
+    }), async () => undefined);
+
+    const olderRefresh = view.refresh();
+    const newerRefresh = view.refresh();
+    resolveSecond([{ id: "new", title: "New date", note: "", listId: "", tags: [], isImportant: false, durationMinutes: 30 }]);
+    await newerRefresh;
+    resolveFirst([{ id: "old", title: "Old date", note: "", listId: "", tags: [], isImportant: false, durationMinutes: 30 }]);
+    await olderRefresh;
+
+    expect(root.find((element) => element.className.includes("todo-ai-card-title"))?.textContent).toBe("New date");
+  });
 });

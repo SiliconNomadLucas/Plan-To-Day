@@ -194,6 +194,22 @@ describe("external view refresh", () => {
     expect(h.plugin.taskService.update).not.toHaveBeenCalled();
   });
 
+  it("refreshes an open recommendation panel when the My Day date changes", async () => {
+    const h = harness("myday");
+    const refresh = vi.fn(async () => undefined);
+    Reflect.set(h.view, "aiView", { isOpen: () => true, refresh });
+    Reflect.set(h.view, "myDayViewDate", "2026-11-20");
+    Reflect.set(h.view, "taskListEl", h.taskList);
+    await Reflect.get(h.view, "renderMyDayGroups").call(h.view, []);
+    const next = h.taskList.find((element) => element.className.includes("todo-myday-nav-btn") &&
+      element.textContent === "▶");
+    expect(next).toBeDefined();
+    await next!.triggerAsync("click");
+
+    expect(Reflect.get(h.view, "myDayViewDate")).toBe("2026-11-21");
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it.each(["schedule", "review", "trash"] as const)("refreshes %s without resetting date or showing quick input", async (nav) => {
     const h = harness(nav);
     h.quick.addClass("todo-is-hidden");

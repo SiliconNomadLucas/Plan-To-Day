@@ -8,6 +8,9 @@ export class AIRecommendationView {
   private plugin: TodoPluginLike;
   private root: HTMLElement;
   private onClose?: () => void;
+  private onRefresh?: () => Promise<AIRecommendation[]>;
+  private onAccept?: (item: AIRecommendation) => Promise<void>;
+  private refreshVersion = 0;
   private active = false;
 
   constructor(plugin: TodoPluginLike, root: HTMLElement, onClose?: () => void) {
@@ -22,6 +25,22 @@ export class AIRecommendationView {
 
   open(items: AIRecommendation[], onRefresh: () => Promise<AIRecommendation[]>, onAccept: (item: AIRecommendation) => Promise<void>): void {
     this.active = true;
+    this.onRefresh = onRefresh;
+    this.onAccept = onAccept;
+    this.render(items);
+  }
+
+  async refresh(): Promise<void> {
+    if (!this.active || !this.onRefresh || !this.onAccept) return;
+    const onRefresh = this.onRefresh;
+    const version = ++this.refreshVersion;
+    const items = await onRefresh();
+    if (this.active && this.onRefresh === onRefresh && version === this.refreshVersion) this.render(items);
+  }
+
+  private render(items: AIRecommendation[]): void {
+    const onAccept = this.onAccept;
+    if (!onAccept) return;
     this.root.empty();
     this.root.addClass("todo-detail-active", "todo-ai-detail-panel");
     const header = this.root.createDiv({ cls: "todo-detail-header" });
@@ -48,8 +67,7 @@ export class AIRecommendationView {
       refresh.setAttribute("aria-busy", "true");
       refresh.toggleClass("is-loading", true);
       try {
-        const refreshedItems = await onRefresh();
-        if (this.active) this.open(refreshedItems, onRefresh, onAccept);
+        await this.refresh();
       } catch (error) {
         console.error("Failed to refresh AI recommendations:", error);
         new Notice(t("推荐生成失败，请稍后重试"));
@@ -62,6 +80,9 @@ export class AIRecommendationView {
 
   close(): void {
     this.active = false;
+    this.refreshVersion++;
+    this.onRefresh = undefined;
+    this.onAccept = undefined;
     this.root.empty();
     this.root.removeClass("todo-detail-active", "todo-ai-detail-panel");
     this.onClose?.();

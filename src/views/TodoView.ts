@@ -721,12 +721,13 @@ export class TodoView extends ItemView {
 
   private async openAIBar(): Promise<void> {
     if (this.plugin.settings.activeViewNav !== "myday" || this.plugin.settings.selectedListId) return;
-    const date = this.myDayViewDate || localTodayStr();
     const provider = new LocalAIProvider();
     const accept = async (item: AIRecommendation): Promise<void> => {
       const error = validateRecommendation(item);
       if (error) { new Notice(error); return; }
-      const itemDate = item.startDate ? extractLocalDate(item.startDate) : item.dueDate ? extractLocalDate(item.dueDate) : null;
+      const itemDate = this.myDayViewDate || localTodayStr();
+      const itemStartDate = item.startDate ? itemDate + item.startDate.substring(10) : null;
+      const itemDueDate = item.dueDate ? itemDate + item.dueDate.substring(10) : null;
       const currentTasks = this.plugin.taskService.getAll();
       const weeklyGoalId = item.parentId &&
         currentTasks.some((task) => task.id === item.parentId && task.planKind === "week")
@@ -739,14 +740,15 @@ export class TodoView extends ItemView {
         this.getTaskMyDayDate(task) === itemDate,
       );
       if (duplicate) { new Notice(t("跳过重复或无效项")); return; }
-      if (item.sourceTaskId) await this.plugin.taskService.update(item.sourceTaskId, { myDayGroup: item.myDayGroup, startDate: item.startDate, dueDate: item.dueDate });
-      else await this.plugin.taskService.create({ title: item.title, note: item.note, listId: item.listId, tags: item.tags, isImportant: item.isImportant, myDayGroup: item.myDayGroup ?? "allday", startDate: item.startDate ?? null, dueDate: item.dueDate ?? null, parentId: item.parentId });
+      if (item.sourceTaskId) await this.plugin.taskService.update(item.sourceTaskId, { myDayGroup: item.myDayGroup, startDate: itemStartDate, dueDate: itemDueDate });
+      else await this.plugin.taskService.create({ title: item.title, note: item.note, listId: item.listId, tags: item.tags, isImportant: item.isImportant, myDayGroup: item.myDayGroup ?? "allday", startDate: itemStartDate, dueDate: itemDueDate, parentId: item.parentId });
       // Refresh the main task area without calling refreshAll(), which closes
       // the active detail/AI sidebar as part of its reset flow.
       await this.refreshAfterAIAccept();
       new Notice(t("已保存"));
     };
     const generate = async (): Promise<AIRecommendation[]> => {
+      const date = this.myDayViewDate || localTodayStr();
       return provider.recommendMyDay({ tasks: this.plugin.taskService.getAll(), date, intensity: this.plugin.settings.planningIntensity });
     };
     this.aiView.open([], generate, accept);
@@ -1921,6 +1923,14 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       this.taskListEl.empty();
       const newTasks = this.plugin.taskService.getAll().filter((t) => this.getTaskMyDayDate(t) === (this.myDayViewDate || localTodayStr()) && !t.isDeleted && !t.isRecurrenceTemplate);
       await this.renderMyDayGroups(newTasks);
+      if (this.aiView?.isOpen()) {
+        try {
+          await this.aiView.refresh();
+        } catch (error) {
+          console.error("Failed to refresh recommendations after changing My Day date:", error);
+          new Notice(t("推荐生成失败，请稍后重试"));
+        }
+      }
     };
 
     prevBtn.addEventListener("click", () => { runAsyncAction((async () => {
