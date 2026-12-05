@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { App, Modal, setIcon } from "obsidian";
 
 const LIST_ICONS: string[] = [
@@ -32,12 +33,12 @@ export class IconPickerModal extends Modal {
     contentEl.addClass("todo-icon-picker");
 
     // Title
-    contentEl.createDiv({ cls: "todo-icon-picker-title", text: "选择图标" });
+    contentEl.createDiv({ cls: "todo-icon-picker-title", text: t("选择图标") });
 
     // Search input
     const searchInput = contentEl.createEl("input", {
       cls: "todo-icon-picker-search",
-      attr: { type: "text", placeholder: "搜索图标..." },
+      attr: { type: "text", placeholder: t("搜索图标...") },
     });
 
     // Icon grid container
@@ -63,7 +64,7 @@ export class IconPickerModal extends Modal {
       }
 
       if (filtered.length === 0) {
-        gridEl.createDiv({ cls: "todo-icon-picker-empty", text: "没有匹配的图标" });
+        gridEl.createDiv({ cls: "todo-icon-picker-empty", text: t("没有匹配的图标") });
       }
     };
 

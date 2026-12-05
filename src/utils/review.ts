@@ -1,3 +1,4 @@
+import { formatSpanishDate, isSpanish, message } from "../i18n";
 import { getISOWeekNumber, getISOWeekRange, getISOWeekYear } from "./period";
 
 export type ReviewMode = "day" | "week" | "month" | "year";
@@ -72,6 +73,7 @@ export function getReviewRange(state: ReviewDateState, mode: ReviewMode): Review
 }
 
 export function formatReviewTitle(state: ReviewDateState, mode: ReviewMode, english: boolean): string {
+  if (isSpanish()) return formatSpanishReviewTitle(state, mode);
   const selected = new Date(state.year, state.month, state.date);
   if (mode === "day") {
     if (english) {
@@ -105,4 +107,22 @@ export function formatReviewTitle(state: ReviewDateState, mode: ReviewMode, engl
 
 function formatDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatSpanishReviewTitle(state: ReviewDateState, mode: ReviewMode): string {
+  const selected = new Date(state.year, state.month, state.date);
+  if (mode === "day") {
+    return formatSpanishDate(selected, { weekday: "long", day: "numeric", month: "short", year: "numeric" });
+  }
+  if (mode === "week") {
+    const range = getReviewRange(state, mode);
+    const start = new Date(`${range.start}T00:00:00`);
+    const end = new Date(`${range.end}T00:00:00`);
+    const span = `${start.getDate()}/${start.getMonth() + 1} - ${end.getDate()}/${end.getMonth() + 1}`;
+    return `${range.weekYear!} ${message("第{week}周", { week: range.week! })} (${span})`;
+  }
+  if (mode === "month") {
+    return formatSpanishDate(new Date(state.year, state.month, 1), { month: "long", year: "numeric" });
+  }
+  return String(state.year);
 }

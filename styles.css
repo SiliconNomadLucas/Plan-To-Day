@@ -4179,6 +4179,7 @@
 /* ===== Goal Plan Polish (step 9) ===== */
 .todo-goal-card:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:2px}
 .todo-goal-card-overdue .todo-goal-card-title::after{content:" (逾期)";color:var(--text-error);font-weight:600}
+.todo-goal-card-overdue .todo-goal-card-title[data-overdue]::after{content:attr(data-overdue)}
 .todo-goal-card-body{max-height:420px;overflow:auto;scroll-behavior:smooth}
 
 @media (max-width: 900px){

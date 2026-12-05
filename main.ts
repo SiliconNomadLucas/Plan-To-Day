@@ -21,7 +21,7 @@ import { TodoView, VIEW_TYPE_TODO } from "./src/views/TodoView";
 import { TodoNavView, VIEW_TYPE_TODO_NAV } from "./src/views/TodoNavView";
 import { TodoDetailSidebarView, VIEW_TYPE_TODO_DETAIL } from "./src/views/TodoDetailSidebarView";
 import { StatsService } from "./src/services/StatsService";
-import { setLanguage } from "./src/i18n";
+import { setLanguage, t } from "./src/i18n";
 import type { ViewNav } from "./src/views/TodoView";
 import type { PlanKind } from "./src/models/Task";
 import { OnboardingModal } from "./src/ui/OnboardingModal";
@@ -61,7 +61,7 @@ export default class ObsidianTodoPlugin extends Plugin {
       this.app.vault,
       this.settings.todoFolder,
       this.recurrenceSeriesService,
-      () => new Notice("任务备份失败，本次保存仍会继续"),
+      () => new Notice(t("任务备份失败，本次保存仍会继续")),
       (tagId) => {
         const tag = this.tagService.getById(tagId);
         return !!tag?.isDefault && tag.sortOrder < 2;
@@ -207,7 +207,7 @@ export default class ObsidianTodoPlugin extends Plugin {
     this.settings.activePlanKind = DEFAULT_SETTINGS.activePlanKind;
     await this.saveSettings();
 
-    new Notice("\u6240\u6709\u6570\u636e\u5df2\u91cd\u7f6e");
+    new Notice(t("所有数据已重置"));
 
     // 5. 重建主视图
     await this.refreshView();

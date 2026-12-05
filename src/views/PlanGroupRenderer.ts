@@ -5,7 +5,7 @@ import {
   getSubPeriodKeysForParent,
   periodKeySort,
 } from "../utils/period";
-import { isEnglish } from "../i18n";
+import { isEnglish, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 import {
   localizedPeriodLabel,
@@ -51,7 +51,7 @@ export class PlanGroupRenderer {
       });
       header.createSpan({ cls: "todo-plan-group-count", text: String(tasks.length) });
       const addButton = header.createSpan({ cls: "todo-plan-add-btn", text: "+" });
-      addButton.title = "\u65b0\u5efa\u4efb\u52a1";
+      addButton.title = t("新建任务");
       const body = group.createDiv({ cls: "todo-plan-group-body" });
       body.dataset.periodKey = periodKey;
       body.toggleClass("todo-is-hidden", !isCurrent);
@@ -76,7 +76,7 @@ export class PlanGroupRenderer {
         });
         subHeader.createSpan({ cls: "todo-plan-group-count", text: String(subTasks.length) });
         const subAddButton = subHeader.createSpan({ cls: "todo-plan-add-btn", text: "+" });
-        subAddButton.title = "\u65b0\u5efa\u4efb\u52a1";
+        subAddButton.title = t("新建任务");
         const subBody = subGroup.createDiv({ cls: "todo-plan-group-body" });
         subBody.dataset.periodKey = subKey;
         subBody.toggleClass("todo-is-hidden", !isCurrentSub);
@@ -106,7 +106,7 @@ export class PlanGroupRenderer {
       });
       header.createSpan({ cls: "todo-plan-group-count", text: String(tasks.length) });
       const addButton = header.createSpan({ cls: "todo-plan-add-btn", text: "+" });
-      addButton.title = "\u65b0\u5efa\u4efb\u52a1";
+      addButton.title = t("新建任务");
       const body = group.createDiv({ cls: "todo-plan-group-body" });
       body.dataset.periodKey = subKey;
       body.toggleClass("todo-is-hidden", !expanded);
@@ -142,7 +142,7 @@ export class PlanGroupRenderer {
       const lastTask = tasks.length > 0 ? tasks[tasks.length - 1] : null;
       if (lastTask) lastTask.after(row);
       else body.prepend(row);
-      const input = row.createEl("input", { attr: { placeholder: "\u8f93\u5165\u4efb\u52a1\u6807\u9898..." } });
+      const input = row.createEl("input", { attr: { placeholder: t("输入任务标题...") } });
       window.setTimeout(() => input.focus(), 30);
       let saved = false;
       const save = async () => {
