@@ -2,7 +2,7 @@ import { App, ItemView, Modal, setIcon, WorkspaceLeaf } from "obsidian";
 import type ObsidianTodoPlugin from "../../main";
 import type { ViewNav } from "./TodoView";
 import type { PlanKind } from "../models/Task";
-import { localizeDom, t } from "../i18n";
+import { isSpanish, localizeDom, t } from "../i18n";
 import { openPluginSettings } from "../utils/obsidian-settings";
 import { runAsyncAction } from "../utils/async-action";
 
@@ -17,7 +17,7 @@ export class TodoNavView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_TODO_NAV; }
-  getDisplayText(): string { return "Todo"; }
+  getDisplayText(): string { return isSpanish() ? t("任务导航") : "Todo"; }
   getIcon(): string { return "check-square"; }
 
   async onOpen(): Promise<void> {
@@ -52,7 +52,7 @@ export class TodoNavView extends ItemView {
       const item = this.contentEl.createDiv({ cls: "todo-nav-item" + (!selectedListId && activeNav === v.key ? " active" : "") });
       const iconEl = item.createSpan({ cls: "todo-nav-icon" });
       setIcon(iconEl, v.icon);
-      item.createSpan({ text: v.label });
+      item.createSpan({ text: t(v.label) });
       item.addEventListener("click", () => { runAsyncAction((async () => {
         if (this.plugin.activateNav) await this.plugin.activateNav(v.key);
         this.collapseSidebar();
@@ -65,7 +65,7 @@ export class TodoNavView extends ItemView {
     const planHeader = planGroup.createDiv({ cls: "todo-nav-group-header" });
     const planIcon = planHeader.createSpan();
     setIcon(planIcon, "calendar-days");
-    planHeader.createSpan({ cls: "todo-nav-group-name", text: "\u6211\u7684\u8ba1\u5212" });
+    planHeader.createSpan({ cls: "todo-nav-group-name", text: t("我的计划") });
     const planList = planGroup.createDiv({ cls: "todo-nav-group-list" });
     planList.toggleClass("todo-is-hidden", this.plugin.settings.planGroupCollapsed);
 
@@ -78,7 +78,7 @@ export class TodoNavView extends ItemView {
       const item = planList.createDiv({ cls: "todo-nav-item todo-plan-item" });
       const piIcon = item.createSpan({ cls: "todo-nav-icon" });
       setIcon(piIcon, pi.icon);
-      item.createSpan({ text: pi.name });
+      item.createSpan({ text: t(pi.name) });
       item.addEventListener("click", () => { runAsyncAction((async () => {
         if (this.plugin.activatePlan) await this.plugin.activatePlan(pi.kind);
         this.collapseSidebar();
@@ -96,7 +96,7 @@ export class TodoNavView extends ItemView {
     const qHeader = qGroup.createDiv({ cls: "todo-nav-group-header" });
     const qIcon = qHeader.createSpan();
     setIcon(qIcon, "layout-grid");
-    qHeader.createSpan({ cls: "todo-nav-group-name", text: "\u56db\u8c61\u9650" });
+    qHeader.createSpan({ cls: "todo-nav-group-name", text: t("四象限") });
     const qList = qGroup.createDiv({ cls: "todo-nav-group-list" });
     qList.toggleClass("todo-is-hidden", this.plugin.settings.quadrantGroupCollapsed);
 
@@ -110,7 +110,7 @@ export class TodoNavView extends ItemView {
       const qItem = qList.createDiv({ cls: "todo-nav-item todo-quadrant-item" + (this.plugin.settings.selectedQuadrant === qd.key ? " active" : "") });
       const qdIcon = qItem.createSpan({ cls: "todo-nav-icon" });
       setIcon(qdIcon, qd.icon);
-      qItem.createSpan({ text: qd.key });
+      qItem.createSpan({ text: t(qd.key) });
       qItem.addEventListener("click", () => { runAsyncAction((async () => {
         this.plugin.settings.selectedQuadrant = qd.key;
         this.plugin.settings.activeViewNav = "all";
@@ -181,7 +181,7 @@ export class TodoNavView extends ItemView {
 
     // Add list button
     const addBtn = listSection.createDiv({ cls: "todo-nav-item todo-nav-add" });
-    addBtn.createSpan({ text: "+ \u65b0\u5efa\u5217\u8868" });
+    addBtn.createSpan({ text: "+ " + t("新建列表") });
     addBtn.addEventListener("click", () => { runAsyncAction((async () => {
       const prompt = new PromptModal(this.app, "\u8f93\u5165\u5217\u8868\u540d\u79f0");
       const name = await prompt.openAndGetValue();
@@ -195,14 +195,14 @@ export class TodoNavView extends ItemView {
     const settingsContainer = this.contentEl.createDiv({ cls: "todo-nav-settings" });
     const settingsBtn = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(settingsBtn, "settings");
-    settingsBtn.title = "设置";
+    settingsBtn.title = t("设置");
     settingsBtn.addEventListener("click", () => {
       openPluginSettings(this.app, "plan-to-day");
     });
 
     const reviewBtn = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(reviewBtn, "bar-chart-2");
-    reviewBtn.title = "统计";
+    reviewBtn.title = t("统计");
     reviewBtn.addEventListener("click", () => { runAsyncAction((async () => {
       if (this.plugin.activateNav) await this.plugin.activateNav("review");
       this.collapseSidebar();
@@ -211,7 +211,7 @@ export class TodoNavView extends ItemView {
 
     const trashBtn = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(trashBtn, "trash-2");
-    trashBtn.title = "回收站";
+    trashBtn.title = t("回收站");
     trashBtn.addEventListener("click", () => { runAsyncAction((async () => {
       if (this.plugin.activateNav) await this.plugin.activateNav("trash");
       this.collapseSidebar();
@@ -220,7 +220,7 @@ export class TodoNavView extends ItemView {
 
     const addGroupBtn = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(addGroupBtn, "folder-plus");
-    addGroupBtn.title = "新建分组";
+    addGroupBtn.title = t("新建分组");
     addGroupBtn.addEventListener("click", () => { runAsyncAction((async () => {
       const prompt = new PromptModal(this.app, "输入分组名称");
       const name = await prompt.openAndGetValue();

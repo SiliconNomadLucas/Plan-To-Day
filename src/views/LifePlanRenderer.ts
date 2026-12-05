@@ -1,7 +1,7 @@
 import { setIcon } from "obsidian";
 import type { Task } from "../models/Task";
 import type { DomainTag } from "../models/Tag";
-import { systemTagName } from "../i18n";
+import { isSpanish, systemTagName, t } from "../i18n";
 import { ageFromDueDate, currentAge } from "../utils/period";
 import { runAsyncAction } from "../utils/async-action";
 
@@ -21,7 +21,7 @@ export class LifePlanRenderer {
     root.addClass("todo-life-active");
     if (!birthday) {
       const hint = root.createDiv({ cls: "todo-life-empty" });
-      hint.createSpan({ text: "\u8bf7\u5148\u5728\u8bbe\u7f6e\u4e2d\u586b\u5199\u751f\u65e5\uff0c\u624d\u80fd\u4f7f\u7528\u4eba\u751f\u8ba1\u5212\u89c6\u56fe\u3002" });
+      hint.createSpan({ text: t("请先在设置中填写生日，才能使用人生计划视图。") });
       return;
     }
 
@@ -56,8 +56,8 @@ export class LifePlanRenderer {
       const ageColumn = node.createDiv({ cls: "todo-life-age-col" });
       const ageMain = ageColumn.createDiv({ cls: "todo-life-age-main" });
       ageMain.createSpan({ cls: "todo-life-age-num", text: String(age) });
-      ageMain.createSpan({ cls: "todo-life-age-label", text: "\u5c81" });
-      ageColumn.createDiv({ cls: "todo-life-age-year", text: String(birthYear + age) + "\u5e74" });
+      ageMain.createSpan({ cls: "todo-life-age-label", text: t("岁") });
+      ageColumn.createDiv({ cls: "todo-life-age-year", text: String(birthYear + age) + (isSpanish() ? "" : "\u5e74") });
       const lineColumn = node.createDiv({ cls: "todo-life-line-col" });
       lineColumn.createDiv({ cls: "todo-life-dot" + (isCurrent ? " todo-life-dot-current" : "") });
       const content = node.createDiv({ cls: "todo-life-content-col" });
@@ -68,7 +68,7 @@ export class LifePlanRenderer {
       timeline.createDiv({ cls: "todo-life-divider" });
       const node = timeline.createDiv({ cls: "todo-life-node" });
       const ageColumn = node.createDiv({ cls: "todo-life-age-col" });
-      ageColumn.createDiv({ cls: "todo-life-age-na", text: "\u672a\u8bbe\u5b9a\u5e74\u9f84" });
+      ageColumn.createDiv({ cls: "todo-life-age-na", text: t("未设定年龄") });
       const lineColumn = node.createDiv({ cls: "todo-life-line-col" });
       lineColumn.createDiv({ cls: "todo-life-dot" });
       const content = node.createDiv({ cls: "todo-life-content-col" });

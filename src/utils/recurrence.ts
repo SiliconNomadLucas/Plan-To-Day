@@ -1,3 +1,4 @@
+import { isSpanish, message, t } from "../i18n";
 // 重复任务日期计算工具
 
 /** 将 ISO 日期字符串解析为本地日期组件（兼容 UTC 和本地格式） */
@@ -83,6 +84,7 @@ export function getPreGenerateCount(recurrence: string): number {
  * 格式化重复规则的显示文案
  */
 export function formatRecurrenceDisplay(rec: string): string {
+  if (isSpanish()) return formatSpanishRecurrence(rec);
   const map: Record<string, string> = { daily: "每天", weekly: "每周", monthly: "每月", yearly: "每年", "lunar-yearly": "每年（农历）", "lunar-monthly": "每月（农历）" };
   if (map[rec]) return map[rec];
   if (rec.startsWith("custom:")) {
@@ -162,4 +164,18 @@ export function getNextLunarOccurrence(fromDate: Date, type: string): Date {
 /** 获取农历重复的预生成数量 */
 export function getLunarPreGenerateCount(type: string): number {
   return type === "lunar-monthly" ? 6 : 2;
+}
+
+function formatSpanishRecurrence(rec: string): string {
+  const simple: Record<string, string> = { daily: "每天", weekly: "每周", monthly: "每月", yearly: "每年", "lunar-yearly": "每年（农历）", "lunar-monthly": "每月（农历）" };
+  if (simple[rec]) return t(simple[rec]);
+  if (rec.startsWith("custom:")) {
+    const parts = rec.split(":");
+    const n = parseInt(parts[1], 10) || 1;
+    const every: Record<string, string> = { day: "每天", week: "每周", month: "每月", year: "每年" };
+    const everyN: Record<string, string> = { day: "每{n}天", week: "每{n}周", month: "每{n}月", year: "每{n}年" };
+    if (!everyN[parts[2]]) return rec;
+    return n === 1 ? t(every[parts[2]]) : message(everyN[parts[2]], { n });
+  }
+  return rec;
 }

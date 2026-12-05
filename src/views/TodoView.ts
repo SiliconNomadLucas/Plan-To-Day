@@ -126,7 +126,7 @@ import { sortTasks, getMyDayGroupFromTime } from "../utils/sort";
 import type { SortConfig, SortField, SortDirection } from "../utils/sort";
 import { IconPickerModal } from "../ui/IconPickerModal";
 import { CreateListModal } from "../ui/CreateListModal";
-import { isEnglish, localizeDom, systemTagName, t } from "../i18n";
+import { formatSpanishDate, isEnglish, isSpanish, localizeDom, message, spanishWeekdays, systemTagName, t } from "../i18n";
 import { LocalAIProvider, AIRecommendation, isSimilar, validateRecommendation } from "../services/AIRecommendationService";
 import { isAllDayTask as isAllDayTaskRule, isVisibleInSchedule as isVisibleInScheduleRule, layoutOverlappingTasks } from "../utils/schedule";
 import { localizedPeriodLabel as getLocalizedPeriodLabel, localizedSubGroupLabel as getLocalizedSubGroupLabel } from "../utils/plan-labels";
@@ -489,6 +489,7 @@ export class TodoView extends ItemView {
         cls: "todo-goal-mode-btn todo-task-status-btn" + (this.plugin.settings.taskFilterStatus === status ? " active" : ""),
         text: t(label),
       });
+      button.dataset.languageKey = label;
       const selectStatus = () => {
         if (this.plugin.settings.taskFilterStatus === status) return;
         this.plugin.settings.taskFilterStatus = status;
@@ -526,23 +527,23 @@ export class TodoView extends ItemView {
     const upperItems = upperNav.createDiv({ cls: "todo-nav-lists" });
     this.navEls["myday"] = upperItems.createDiv({ cls: "todo-nav-item" });
     setIcon(this.navEls["myday"].createSpan({ cls: "todo-nav-icon" }), "sun");
-    this.navEls["myday"].createSpan({ text: "我的一天" });
+    this.navEls["myday"].createSpan({ text: t("我的一天") });
     this.navEls["all"] = upperItems.createDiv({ cls: "todo-nav-item" });
     setIcon(this.navEls["all"].createSpan({ cls: "todo-nav-icon" }), "list-checks");
-    this.navEls["all"].createSpan({ text: "所有任务" });
+    this.navEls["all"].createSpan({ text: t("所有任务") });
     this.navEls["inbox"] = upperItems.createDiv({ cls: "todo-nav-item" });
     setIcon(this.navEls["inbox"].createSpan({ cls: "todo-nav-icon" }), "inbox");
-    this.navEls["inbox"].createSpan({ text: "任务" });
+    this.navEls["inbox"].createSpan({ text: t("任务") });
     this.navEls["schedule"] = upperItems.createDiv({ cls: "todo-nav-item" });
     setIcon(this.navEls["schedule"].createSpan({ cls: "todo-nav-icon" }), "calendar");
-    this.navEls["schedule"].createSpan({ text: "我的日程" });
+    this.navEls["schedule"].createSpan({ text: t("我的日程") });
 
         // Plan mode nav group
     this.planGroupEl = upperItems.createDiv({ cls: "todo-nav-group todo-plan-group" });
     const planHeader = this.planGroupEl.createDiv({ cls: "todo-nav-group-header" });
     const planIcon = planHeader.createSpan();
     setIcon(planIcon, "calendar-days");
-    planHeader.createSpan({ cls: "todo-nav-group-name", text: "\u6211\u7684\u8ba1\u5212" });
+    planHeader.createSpan({ cls: "todo-nav-group-name", text: t("我的计划") });
     const planList = this.planGroupEl.createDiv({ cls: "todo-nav-group-list" });
     planList.toggleClass("todo-is-hidden", this.plugin.settings.planGroupCollapsed);
     const planItems = [
@@ -554,7 +555,7 @@ export class TodoView extends ItemView {
       const item = planList.createDiv({ cls: "todo-nav-item todo-plan-item" });
       const piIcon = item.createSpan({ cls: "todo-nav-icon" });
       setIcon(piIcon, pi.icon);
-      item.createSpan({ cls: "todo-plan-name", text: pi.name });
+      item.createSpan({ cls: "todo-plan-name", text: t(pi.name) });
       item.addEventListener("click", () => { runAsyncAction((async () => {
         await this.activatePlan(pi.kind);
       })(), "TodoView interaction"); });
@@ -570,7 +571,7 @@ export class TodoView extends ItemView {
     const qHeader = this.quadrantGroupEl.createDiv({ cls: "todo-nav-group-header" });
     const qIcon = qHeader.createSpan();
     setIcon(qIcon, "layout-grid");
-    qHeader.createSpan({ cls: "todo-nav-group-name", text: "\u56db\u8c61\u9650" });
+    qHeader.createSpan({ cls: "todo-nav-group-name", text: t("四象限") });
     const qList = this.quadrantGroupEl.createDiv({ cls: "todo-nav-group-list" });
     qList.toggleClass("todo-is-hidden", this.plugin.settings.quadrantGroupCollapsed);
     const quadrantDefs = [
@@ -584,7 +585,7 @@ export class TodoView extends ItemView {
       qItem.dataset.quadrant = qd.key;
       const qdIcon = qItem.createSpan({ cls: "todo-nav-icon" });
       setIcon(qdIcon, qd.icon);
-      qItem.createSpan({ cls: "todo-quadrant-name", text: qd.key });
+      qItem.createSpan({ cls: "todo-quadrant-name", text: t(qd.key) });
       qItem.addEventListener("click", () => { runAsyncAction((async () => {
         await this.selectQuadrant(qd.key);
         qList.querySelectorAll(".todo-nav-item").forEach((el) => el.removeClass("active"));
@@ -613,7 +614,7 @@ export class TodoView extends ItemView {
     this.listNavEl = nav.createDiv({ cls: "todo-nav-section todo-nav-list-section" });
     this.listItemsEl = this.listNavEl.createDiv({ cls: "todo-nav-lists" });
 
-    const addListBtn = this.listNavEl.createDiv({ cls: "todo-nav-add", text: "+ 新建列表" });
+    const addListBtn = this.listNavEl.createDiv({ cls: "todo-nav-add", text: "+ " + t("新建列表") });
     addListBtn.addEventListener("click", () => {
       void this.createListByInput();
     });
@@ -628,15 +629,15 @@ export class TodoView extends ItemView {
     // Trash button
     this.navEls["review"] = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(this.navEls["review"], "bar-chart-2");
-    this.navEls["review"].title = "\u590d\u76d8";
+    this.navEls["review"].title = t("复盘");
     this.navEls["review"].addEventListener("click", () => { runAsyncAction((async () => { await this.activateNav("review"); })(), "TodoView interaction"); });
     this.navEls["trash"] = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(this.navEls["trash"], "trash-2");
-    this.navEls["trash"].title = "回收站";
+    this.navEls["trash"].title = t("回收站");
     this.navEls["trash"].addEventListener("click", () => { runAsyncAction((async () => { await this.activateNav("trash"); })(), "TodoView interaction"); });
     const addGroupBtn = settingsContainer.createDiv({ cls: "todo-nav-settings-btn" });
     setIcon(addGroupBtn, "folder-plus");
-    addGroupBtn.title = "\u65b0\u5efa\u5206\u7ec4";
+    addGroupBtn.title = t("新建分组");
     addGroupBtn.addEventListener("click", () => { runAsyncAction((async () => {
       const name = await new PromptModal(this.app, "\u8f93\u5165\u5206\u7ec4\u540d\u79f0").openAndGetValue();
       if (name) {
@@ -645,7 +646,7 @@ export class TodoView extends ItemView {
       }
     })(), "TodoView interaction"); });
 
-    this.quickInputEl = this.quickContainerEl.createEl("input", { attr: { placeholder: "添加任务..." } });
+    this.quickInputEl = this.quickContainerEl.createEl("input", { attr: { placeholder: t("添加任务...") } });
     this.updateQuickPlaceholder();
     this.quickInputEl.addEventListener("focus", (ev) => {
       if (this.isMobile()) {
@@ -724,7 +725,7 @@ export class TodoView extends ItemView {
     const provider = new LocalAIProvider();
     const accept = async (item: AIRecommendation): Promise<void> => {
       const error = validateRecommendation(item);
-      if (error) { new Notice(error); return; }
+      if (error) { new Notice(t(error)); return; }
       const itemDate = this.myDayViewDate || localTodayStr();
       const itemStartDate = item.startDate ? itemDate + item.startDate.substring(10) : null;
       const itemDueDate = item.dueDate ? itemDate + item.dueDate.substring(10) : null;
@@ -873,7 +874,7 @@ export class TodoView extends ItemView {
     } catch (e) {
       console.error("refreshAll failed, falling back to empty state:", e);
       this.taskListEl.empty();
-      this.taskListEl.createDiv({ cls: "todo-empty-state", text: "\u89c6\u56fe\u5df2\u91cd\u7f6e\uff0c\u8bf7\u91cd\u65b0\u5bfc\u822a" });
+      this.taskListEl.createDiv({ cls: "todo-empty-state", text: t("视图已重置，请重新导航") });
     }
 
   }
@@ -976,7 +977,7 @@ export class TodoView extends ItemView {
     const list = this.plugin.listService.getById(listId);
     if (!list || list.isDefault) return;
     menu.addSeparator();
-    menu.addItem((item) => item.setTitle("编辑列表").setIcon("pencil").onClick(async () => {
+    menu.addItem((item) => item.setTitle(t("编辑列表")).setIcon("pencil").onClick(async () => {
       const modal = new CreateListModal(this.app, { name: list.name, icon: list.icon || "list", tags: (this.plugin.listService.getById(listId)?.tags || []) }, this.plugin.tagService.getAll());
       const result = await modal.openAndGetValue();
       if (result) {
@@ -986,7 +987,7 @@ export class TodoView extends ItemView {
         await this.renderLists();
       }
     }));
-    menu.addItem((item) => item.setTitle("删除列表").setIcon("trash").onClick(async () => {
+    menu.addItem((item) => item.setTitle(t("删除列表")).setIcon("trash").onClick(async () => {
       const confirmed = await new ConfirmModal(this.app, "确定删除「" + list.name + "」吗？列表中的任务也会被删除。").openAndConfirm();
       if (confirmed) {
         await this.plugin.listService.delete(listId);
@@ -1053,7 +1054,7 @@ export class TodoView extends ItemView {
           icon = "sun";
           if (this.myDayViewDate) {
             const parts = this.myDayViewDate.split("-");
-            title = "我的一天 · " + (+parts[1]) + "月" + (+parts[2]) + "日";
+            title = isSpanish() ? t("我的一天") + " · " + (+parts[2]) + "/" + (+parts[1]) : "我的一天 · " + (+parts[1]) + "月" + (+parts[2]) + "日";
           } else {
             title = "我的一天";
           }
@@ -1104,7 +1105,7 @@ export class TodoView extends ItemView {
     }
     
     // Update title
-    this.headerTitleEl.textContent = title;
+    this.headerTitleEl.textContent = isEditable ? title : t(title);
     this.headerTitleEl.toggleClass("editable", isEditable);
     this.headerTitleEl.onclick = null;
     if (isEditable) {
@@ -1413,8 +1414,8 @@ private async activateNav(nav: ViewNav): Promise<void> {
     row.createSpan({ cls: "todo-list-name", text: list.name });
 
     const actions = row.createDiv({ cls: "todo-list-actions" });
-    const renameBtn = actions.createSpan({ cls: "todo-list-action", text: "\u91cd\u547d\u540d" });
-    const deleteBtn = actions.createSpan({ cls: "todo-list-action todo-list-action-danger", text: "\u5220\u9664" });
+    const renameBtn = actions.createSpan({ cls: "todo-list-action", text: t("重命名") });
+    const deleteBtn = actions.createSpan({ cls: "todo-list-action todo-list-action-danger", text: t("删除") });
 
     // Drag events
     row.addEventListener("dragstart", (ev) => {
@@ -1446,10 +1447,10 @@ private async activateNav(nav: ViewNav): Promise<void> {
     deleteBtn.addEventListener("click", (ev) => { runAsyncAction((async () => {
       ev.stopPropagation();
       if (list.isDefault) {
-        new Notice("\u9ed8\u8ba4\u5217\u8868\u4e0d\u53ef\u5220\u9664");
+        new Notice(t("默认列表不可删除"));
         return;
       }
-      const confirmed = await new ConfirmModal(this.app, "\u786e\u8ba4\u5220\u9664\u5217\u8868\u300c" + list.name + "\u300d\uff1f").openAndConfirm();
+      const confirmed = await new ConfirmModal(this.app, message("确认删除列表「{name}」？", { name: list.name })).openAndConfirm();
       if (!confirmed) return;
             // Reassign orphaned tasks to default list before deletion
       const defaultList = this.plugin.listService.getDefault();
@@ -1598,15 +1599,15 @@ private async activateNav(nav: ViewNav): Promise<void> {
   
   private showGroupContextMenu(ev: MouseEvent, groupId: string, groupName: string): void {
     const menu = new Menu();
-    menu.addItem((item) => item.setTitle("\u91cd\u547d\u540d\u5206\u7ec4").setIcon("pencil").onClick(async () => {
+    menu.addItem((item) => item.setTitle(t("重命名分组")).setIcon("pencil").onClick(async () => {
       const name = await new PromptModal(this.app, "\u8f93\u5165\u65b0\u540d\u79f0").openAndGetValue();
       if (name) {
         await this.plugin.groupService.rename(groupId, name);
         await this.renderLists();
       }
     }));
-    menu.addItem((item) => item.setTitle("\u5220\u9664\u5206\u7ec4").setIcon("trash").onClick(async () => {
-      const confirmed = await new ConfirmModal(this.app, "\u786e\u8ba4\u5220\u9664\u5206\u7ec4\u300c" + groupName + "\u300d\uff1f\u5206\u7ec4\u5185\u5217\u8868\u5c06\u53d8\u4e3a\u672a\u5206\u7ec4\u3002").openAndConfirm();
+    menu.addItem((item) => item.setTitle(t("删除分组")).setIcon("trash").onClick(async () => {
+      const confirmed = await new ConfirmModal(this.app, message("确认删除分组「{name}」？分组内列表将变为未分组。", { name: groupName })).openAndConfirm();
       if (confirmed) {
         const groupLists = this.plugin.listService.getActive().filter((l) => l.groupId === groupId);
         for (const l of groupLists) {
@@ -1623,9 +1624,9 @@ private async activateNav(nav: ViewNav): Promise<void> {
     const menu = new Menu();
     const groups = this.plugin.groupService.getAll();
     if (groups.length > 0) {
-      menu.addItem((item) => item.setTitle("\u79fb\u52a8\u5230\u5206\u7ec4").setIcon("folder").onClick(() => {
+      menu.addItem((item) => item.setTitle(t("移动到分组")).setIcon("folder").onClick(() => {
         const subMenu = new Menu();
-        subMenu.addItem((s) => s.setTitle("\u65e0\u5206\u7ec4").onClick(async () => {
+        subMenu.addItem((s) => s.setTitle(t("无分组")).onClick(async () => {
           await this.plugin.listService.update(listId, { groupId: null });
           await this.renderLists();
         }));
@@ -1640,18 +1641,18 @@ private async activateNav(nav: ViewNav): Promise<void> {
     }
     const list = this.plugin.listService.getById(listId);
     const currentIcon = list?.icon || "list";
-    menu.addItem((item) => item.setTitle("更改图标").setIcon("image").onClick(() => {
+    menu.addItem((item) => item.setTitle(t("更改图标")).setIcon("image").onClick(() => {
       new IconPickerModal(this.app, currentIcon, (iconName) => { runAsyncAction((async () => {
         await this.plugin.listService.update(listId, { icon: iconName });
         await this.renderLists();
       })(), "TodoView interaction"); }).open();
     }));
-    menu.addItem((item) => item.setTitle("\u91cd\u547d\u540d").setIcon("pencil").onClick(async () => {
+    menu.addItem((item) => item.setTitle(t("重命名")).setIcon("pencil").onClick(async () => {
       const row = this.listItemsEl.querySelector('[data-list-id="' + listId + '"]') as HTMLDivElement;
       if (row) await this.renameListInline(listId, listName, row);
     }));
-    menu.addItem((item) => item.setTitle("\u5220\u9664").setIcon("trash").onClick(async () => {
-      const confirmed = await new ConfirmModal(this.app, "\u786e\u8ba4\u5220\u9664\u5217\u8868\u300c" + listName + "\u300d\uff1f").openAndConfirm();
+    menu.addItem((item) => item.setTitle(t("删除")).setIcon("trash").onClick(async () => {
+      const confirmed = await new ConfirmModal(this.app, message("确认删除列表「{name}」？", { name: listName })).openAndConfirm();
       if (confirmed) {
         await this.plugin.listService.delete(listId);
         await this.renderLists();
@@ -1770,7 +1771,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       }
       // Render filter tag
       const filterTag = this.taskListEl.createDiv({ cls: "todo-review-filter-tag" });
-      filterTag.createSpan({ cls: "todo-review-filter-tag-label", text: "筛选: " + f.label });
+      filterTag.createSpan({ cls: "todo-review-filter-tag-label", text: t("筛选: ") + f.label });
       const clearBtn = filterTag.createSpan({ cls: "todo-review-filter-tag-clear", text: "✕" });
       clearBtn.addEventListener("click", () => {
         this.reviewFilter = null;
@@ -1811,7 +1812,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
         cls: "todo-overdue-arrow" + (this.plugin.settings.overdueCollapsed ? " collapsed" : ""),
         text: "▼",
       });
-      overdueHeader.createSpan({ cls: "todo-overdue-label", text: "已逾期 " + overdue.length });
+      overdueHeader.createSpan({ cls: "todo-overdue-label", text: t("已逾期 ") + overdue.length });
       const overdueList = overdueGroup.createDiv({ cls: "todo-overdue-list" });
       overdueList.toggleClass("todo-is-hidden", this.plugin.settings.overdueCollapsed);
       overdue.forEach((task) => this.renderTaskRow(overdueList, task, currentView));
@@ -1828,7 +1829,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       const group = this.taskListEl.createDiv({ cls: "todo-completed-group" });
       const header = group.createDiv({ cls: "todo-completed-header" });
       header.createSpan({ cls: "todo-completed-arrow", text: "▼" });
-      header.createSpan({ cls: "todo-completed-label", text: `已完成 ${completed.length}` });
+      header.createSpan({ cls: "todo-completed-label", text: `${isSpanish() ? t("已完成") : "已完成"} ${completed.length}` });
 
       const list = group.createDiv({ cls: "todo-completed-list" });
       completed.forEach((task) => this.renderTaskRow(list, task, currentView));
@@ -1879,7 +1880,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       const groupEl = this.taskListEl.createDiv({ cls: "todo-myday-group" });
       const headerEl = groupEl.createDiv({ cls: "todo-myday-group-header" });
       if (qd.color) headerEl.style.borderLeft = "3px solid " + qd.color;
-      headerEl.createSpan({ cls: "todo-myday-group-label", text: qd.name });
+      headerEl.createSpan({ cls: "todo-myday-group-label", text: t(qd.name) });
       headerEl.createSpan({ cls: "todo-myday-group-count", text: sorted.length + "" });
 
       const listEl = groupEl.createDiv({ cls: "todo-myday-group-list" });
@@ -1892,7 +1893,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       const sorted = sortTasks(ungrouped, config);
       const groupEl = this.taskListEl.createDiv({ cls: "todo-myday-group" });
       const headerEl = groupEl.createDiv({ cls: "todo-myday-group-header" });
-      headerEl.createSpan({ cls: "todo-myday-group-label", text: "\u672a\u5206\u7c7b" });
+      headerEl.createSpan({ cls: "todo-myday-group-label", text: t("未分类") });
       headerEl.createSpan({ cls: "todo-myday-group-count", text: sorted.length + "" });
 
       const listEl = groupEl.createDiv({ cls: "todo-myday-group-list" });
@@ -1907,7 +1908,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     const prevBtn = navHeader.createEl("button", { cls: "todo-myday-nav-btn", text: "\u25c0" });
     const dateLabel = navHeader.createSpan({ cls: "todo-myday-nav-title" });
     const nextBtn = navHeader.createEl("button", { cls: "todo-myday-nav-btn", text: "\u25b6" });
-    const todayBtn = navHeader.createEl("button", { cls: "todo-myday-nav-today", text: "\u4eca\u5929" });
+    const todayBtn = navHeader.createEl("button", { cls: "todo-myday-nav-today", text: t("今天") });
 
     const updateMyDayTitle = () => {
       const d = this.myDayViewDate || localTodayStr();
@@ -1915,7 +1916,9 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const dowNames = ["\u5468\u65e5", "\u5468\u4e00", "\u5468\u4e8c", "\u5468\u4e09", "\u5468\u56db", "\u5468\u4e94", "\u5468\u516d"];
       const dt = new Date(+parts[0], +parts[1] - 1, +parts[2]);
       const isToday = d === localTodayStr();
-      dateLabel.textContent = (+parts[1]) + "\u6708" + (+parts[2]) + "\u65e5 " + dowNames[dt.getDay()] + (isToday ? " (\u4eca\u5929)" : "");
+      dateLabel.textContent = isSpanish()
+        ? formatSpanishDate(dt, { day: "numeric", month: "numeric", weekday: "long" }) + (isToday ? " (" + t("今天") + ")" : "")
+        : (+parts[1]) + "\u6708" + (+parts[2]) + "\u65e5 " + dowNames[dt.getDay()] + (isToday ? " (\u4eca\u5929)" : "");
     };
     updateMyDayTitle();
 
@@ -1963,7 +1966,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
       const groupEl = this.taskListEl.createDiv({ cls: "todo-myday-group" });
       const headerEl = groupEl.createDiv({ cls: "todo-myday-group-header" });
-      headerEl.createSpan({ cls: "todo-myday-group-label", text: label });
+      headerEl.createSpan({ cls: "todo-myday-group-label", text: t(label) });
       headerEl.createSpan({ cls: "todo-myday-group-count", text: `${incomplete.length}` });
 
       const listEl = groupEl.createDiv({ cls: "todo-myday-group-list" });
@@ -1974,6 +1977,9 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
   }
 
   refreshLanguageLabels(): void {
+    this.statusFilterEl?.querySelectorAll<HTMLElement>("[data-language-key]").forEach((button) => {
+      if (button.dataset.languageKey) button.setText(t(button.dataset.languageKey));
+    });
     if (this.sortLabelEl) {
       this.sortLabelEl.setText(this.getSortLabel(this.plugin.settings.sortConfig.primary.field));
     }
@@ -2024,7 +2030,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const statusIcon = content.createSpan({ cls: "todo-task-status-icon" });
       setIcon(statusIcon, "x-circle");
     }
-    const title = content.createDiv({ cls: "todo-task-title", text: task.title || "未命名任务" });
+    const title = content.createDiv({ cls: "todo-task-title", text: task.title || t("未命名任务") });
     title.toggleClass("todo-task-muted", task.isCompleted);
 
     // Task metadata line
@@ -2033,13 +2039,13 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     const lists = this.plugin.listService.getActive();
     const taskList = lists.find((l) => l.id === task.listId);
     if (taskList) {
-      metaParts.push(taskList.isDefault ? "任务" : taskList.name);
+      metaParts.push(taskList.isDefault ? t("任务") : taskList.name);
     } else {
-      metaParts.push("任务");
+      metaParts.push(t("任务"));
     }
     // Date formatting helper
     const formatShortDate = (iso: string): string => {
-      const d = new Date(iso);
+      const d = new Date(isSpanish() && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T00:00:00" : iso);
       if (isNaN(d.getTime())) return "";
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -2047,9 +2053,10 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
       const pad = (n: number) => String(n).padStart(2, "0");
       const time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-      if (diff === 0) return "今天 " + time;
-      if (diff === 1) return "明天 " + time;
-      if (diff === -1) return "昨天 " + time;
+      if (diff === 0) return (isSpanish() ? t("今天") + " " : "今天 ") + time;
+      if (diff === 1) return (isSpanish() ? t("明天") + " " : "明天 ") + time;
+      if (diff === -1) return (isSpanish() ? t("昨天") + " " : "昨天 ") + time;
+      if (isSpanish()) return d.getDate() + "/" + (d.getMonth() + 1) + " " + time;
       return (d.getMonth() + 1) + "/" + d.getDate() + " " + time;
     };
     // Build time range string
@@ -2076,7 +2083,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     if (parentOf) {
       const parentLabelMap: Record<string, string> = { life: "人生目标", year: "年度目标", quarter: "季度目标", month: "月度目标" };
       const parentLabel = parentLabelMap[parentOf.planKind ?? ""] ?? "上级目标";
-      metaRight.createSpan({ cls: "todo-task-tag-label", text: parentLabel + "：" + parentOf.title });
+      metaRight.createSpan({ cls: "todo-task-tag-label", text: (isSpanish() ? t(parentLabel) + ": " : parentLabel + "：") + parentOf.title });
     }
     if (taskTags.length > 0) {
       taskTags.forEach((tag, i) => {
@@ -2225,36 +2232,36 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     if (activeViewNav === "plan") {
       this.quickContainerEl.removeClass("todo-is-hidden");
       const pk = this.activePlanKind;
-      if (pk === "life") this.quickInputEl.placeholder = "新建人生目标...";
-      else if (pk === "year") this.quickInputEl.placeholder = "新建年度目标...";
-      else if (pk === "month") this.quickInputEl.placeholder = "新建月度目标...";
-      else this.quickInputEl.placeholder = "新建任务...";
+      if (pk === "life") this.quickInputEl.placeholder = t("新建人生目标...");
+      else if (pk === "year") this.quickInputEl.placeholder = t("新建年度目标...");
+      else if (pk === "month") this.quickInputEl.placeholder = t("新建月度目标...");
+      else this.quickInputEl.placeholder = t("新建任务...");
       localizeDom(this.containerEl);
       return;
     }
     this.quickContainerEl.toggleClass("todo-is-hidden", activeViewNav === "inbox");
     if (activeViewNav === "myday") {
-      this.quickInputEl.placeholder = "添加任务到我的一天...";
+      this.quickInputEl.placeholder = t("添加任务到我的一天...");
       localizeDom(this.containerEl);
       return;
     }
     if (activeViewNav === "all") {
-      this.quickInputEl.placeholder = "添加任务...";
+      this.quickInputEl.placeholder = t("添加任务...");
       localizeDom(this.containerEl);
       return;
     }
     if (activeViewNav === "inbox") {
-      this.quickInputEl.placeholder = "添加任务到任务...";
+      this.quickInputEl.placeholder = t("添加任务到任务...");
       localizeDom(this.containerEl);
       return;
     }
     if (selectedListId) {
       const list = this.plugin.listService.getActive().find((l) => l.id === selectedListId);
-      this.quickInputEl.placeholder = list ? `添加任务到「${list.name}」...` : "添加任务到当前列表...";
+      this.quickInputEl.placeholder = list ? message("添加任务到「{name}」...", { name: list.name }) : t("添加任务到当前列表...");
       localizeDom(this.containerEl);
       return;
     }
-    this.quickInputEl.placeholder = "添加任务...";
+    this.quickInputEl.placeholder = t("添加任务...");
     localizeDom(this.containerEl);
   }
 
@@ -2489,18 +2496,18 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
   }
 
   private getScheduleTitle(): string {
-    const dowNames = isEnglish() ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] : ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    const dowNames = isEnglish() ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] : isSpanish() ? spanishWeekdays(0, "long") : ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
     switch (this.scheduleMode) {
       case "month":
-        return isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(this.scheduleYear, this.scheduleMonth, 1)) : this.scheduleYear + "年" + (this.scheduleMonth + 1) + "月";
+        return isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(this.scheduleYear, this.scheduleMonth, 1)) : isSpanish() ? formatSpanishDate(new Date(this.scheduleYear, this.scheduleMonth, 1), { month: "long", year: "numeric" }) : this.scheduleYear + "年" + (this.scheduleMonth + 1) + "月";
       case "day": {
         const d = new Date(this.scheduleYear, this.scheduleMonth, this.scheduleDate);
-        return isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(d) + "|" + dowNames[d.getDay()] : (this.scheduleMonth + 1) + "月" + this.scheduleDate + "日" + "|" + dowNames[d.getDay()];
+        return isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(d) + "|" + dowNames[d.getDay()] : isSpanish() ? formatSpanishDate(d, { month: "short", day: "numeric" }) + "|" + dowNames[d.getDay()] : (this.scheduleMonth + 1) + "月" + this.scheduleDate + "日" + "|" + dowNames[d.getDay()];
       }
       case "week": {
         const d = new Date(this.scheduleYear, this.scheduleMonth, this.scheduleDate);
         const wn = getISOWeekNumber(d);
-        return isEnglish() ? this.scheduleYear + "|Week " + wn : this.scheduleYear + "年" + "|" + "第" + wn + "周";
+        return isEnglish() ? this.scheduleYear + "|Week " + wn : isSpanish() ? this.scheduleYear + "|" + message("第{week}周", { week: wn }) : this.scheduleYear + "年" + "|" + "第" + wn + "周";
       }
     }
   }
@@ -2513,7 +2520,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       el.createDiv({ cls: "todo-schedule-title-line1", text: parts[0] });
       el.createDiv({ cls: "todo-schedule-title-line2", text: parts[1] });
     } else {
-      el.textContent = parts.join("");
+      el.textContent = parts.join(isSpanish() ? " · " : "");
     }
     localizeDom(this.taskListEl);
     localizeDom(el);
@@ -2572,21 +2579,21 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     let items: ScheduleSidebarItem[] = [];
 
     if (mode === "day") {
-      title = isEnglish() ? "Tasks for " + title : title + " 待办";
+      title = isEnglish() ? "Tasks for " + title : message("{title} 待办", { title });
       items = allTasks
         .filter((task) => this.getTaskMyDayDate(task) === dateStr)
         .sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted) || a.title.localeCompare(b.title))
         .map((task) => ({
           id: task.id,
           title: task.title,
-          subtitle: task.dueDate ? task.dueDate.replace("T", " ").slice(0, 16) : (isEnglish() ? "My Day" : "我的一天"),
+          subtitle: task.dueDate ? task.dueDate.replace("T", " ").slice(0, 16) : t("我的一天"),
           isCompleted: task.isCompleted,
           status: task.status,
         }));
     } else {
       const kind: PlanKind = mode === "week" ? "week" : "month";
       const periodKey = getPeriodKeyForDate(selectedDate, kind);
-      title = isEnglish() ? (kind === "week" ? "Weekly goals" : "Monthly goals") : (kind === "week" ? "本周目标" : "本月目标");
+      title = isEnglish() ? (kind === "week" ? "Weekly goals" : "Monthly goals") : t(kind === "week" ? "本周目标" : "本月目标");
       items = allTasks
         .filter((task) => task.planKind === kind && task.planPeriodKey === periodKey)
         .sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted) || a.title.localeCompare(b.title))
@@ -2680,7 +2687,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const meta = info.createDiv({ cls: "todo-trash-item-meta" });
       if (task.deletedAt) {
         const deleteDate = new Date(task.deletedAt);
-        meta.createSpan({ text: t("删除于") + " " + deleteDate.toLocaleString(isEnglish() ? "en-US" : "zh-CN") });
+        meta.createSpan({ text: t("删除于") + " " + deleteDate.toLocaleString(isEnglish() ? "en-US" : isSpanish() ? "es" : "zh-CN") });
       }
 
       const actions = row.createDiv({ cls: "todo-trash-item-actions" });
@@ -2711,7 +2718,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     const prevBtn = nav.createEl("button", { cls: "todo-schedule-prev", text: "◀" });
     const titleEl = nav.createSpan({ cls: "todo-schedule-title", text: this.getScheduleTitle() });
     const nextBtn = nav.createEl("button", { cls: "todo-schedule-next", text: "▶" });
-    const todayBtn = nav.createEl("button", { cls: "todo-schedule-today-btn", text: "今天" });
+    const todayBtn = nav.createEl("button", { cls: "todo-schedule-today-btn", text: t("今天") });
 
     const updateView = () => {
       this.updateScheduleTitle(titleEl);
@@ -2745,7 +2752,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     for (const m of modes) {
       const btn = switchEl.createSpan({
         cls: "todo-schedule-mode-btn" + (m === this.scheduleMode ? " active" : ""),
-        text: modeLabels[m],
+        text: t(modeLabels[m]),
       });
       btn.addEventListener("click", () => { runAsyncAction((async () => {
         this.scheduleMode = m;
@@ -3092,7 +3099,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const day = new Date(baseDate);
       day.setDate(day.getDate() + i);
       const date = day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0");
-      const title = count === 1 ? task.title : `${task.title} · 第${i + 1}/${count}天`;
+      const title = count === 1 ? task.title : message("{title} · 第{day}/{count}天", { title: task.title, day: i + 1, count });
       await this.plugin.taskService.create({
         title,
         note: task.note,
@@ -3114,7 +3121,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
     menu.addItem((item) =>
       item
-        .setTitle(task.isCompleted ? "标记为未完成" : "标记为已完成")
+        .setTitle(task.isCompleted ? t("标记为未完成") : t("标记为已完成"))
         .setIcon(task.isCompleted ? "circle" : "check-circle")
         .onClick(async () => {
           if (task.isCompleted) {
@@ -3128,7 +3135,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
     menu.addItem((item) =>
       item
-        .setTitle(task.isImportant ? "取消重要" : "标记为重要")
+        .setTitle(task.isImportant ? t("取消重要") : t("标记为重要"))
         .setIcon(task.isImportant ? "star" : "star")
         .onClick(async () => {
           await this.plugin.taskService.update(task.id, { isImportant: !task.isImportant });
@@ -3166,7 +3173,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const isMyDayTask = this.getTaskMyDayDate(task) !== null;
       menu.addItem((item) =>
         item
-          .setTitle(isMyDayTask ? "从“我的一天”移除" : "添加到“我的一天”")
+          .setTitle(isMyDayTask ? t("从“我的一天”移除") : t("添加到“我的一天”"))
           .setIcon(isMyDayTask ? "calendar-minus" : "calendar-plus")
           .onClick(async () => {
             const todayStr = localTodayStr();
@@ -3201,7 +3208,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const startTimeSuffix = hasStart ? task.startDate!.substring(10) : "";
       const shiftDays = (base: Date, days: number) => { const d = new Date(base); d.setDate(base.getDate() + days); return d; };
       menu.addItem((item) =>
-        item.setTitle("延期到明天").setIcon("calendar").onClick(async () => {
+        item.setTitle(t("延期到明天")).setIcon("calendar").onClick(async () => {
           const newDueDate = formatNewDate(shiftDays(baseDate, 1)) + dueTimeSuffix;
           const changes: Partial<Task> = { dueDate: newDueDate };
           if (hasStart && startBase) { changes.startDate = formatNewDate(shiftDays(startBase, 1)) + startTimeSuffix; }
@@ -3210,7 +3217,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
         }),
       );
       menu.addItem((item) =>
-        item.setTitle("延期到后天").setIcon("calendar").onClick(async () => {
+        item.setTitle(t("延期到后天")).setIcon("calendar").onClick(async () => {
           const newDueDate = formatNewDate(shiftDays(baseDate, 2)) + dueTimeSuffix;
           const changes: Partial<Task> = { dueDate: newDueDate };
           if (hasStart && startBase) { changes.startDate = formatNewDate(shiftDays(startBase, 2)) + startTimeSuffix; }
@@ -3227,7 +3234,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       MYDAY_GROUPS.forEach(({ key, label }) => {
         menu.addItem((item) =>
           item
-            .setTitle(`移动至 ${label}`)
+            .setTitle(isSpanish() ? message("移动至 {name}", { name: t(label) }) : `移动至 ${label}`)
             .setChecked((task.myDayGroup || "allday") === key)
             .onClick(async () => {
               // Update dates based on group
@@ -3314,7 +3321,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const uncompletedCount = groupInstances.filter(t => !t.isCompleted).length;
       menu.addItem((item) =>
         item
-          .setTitle("删除整个系列")
+          .setTitle(t("删除整个系列"))
           .setIcon("trash")
           .onClick(async () => {
             const confirmed = await new ConfirmModal(this.app, "将删除 " + uncompletedCount + " 个未完成实例，已完成的保留。确定继续？").openAndConfirm();
@@ -3329,7 +3336,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
     menu.addItem((item) =>
       item
-        .setTitle("删除任务")
+        .setTitle(t("删除任务"))
         .setIcon("trash")
         .onClick(async () => {
           const childCount = this.plugin.taskService.countChildren(task.id);
@@ -3502,7 +3509,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
         const button = submenu.createDiv({ cls: "todo-list-submenu-item" });
         const icon = button.createDiv({ cls: "todo-list-submenu-item-icon" });
         setIcon(icon, list.icon || "list");
-        button.createDiv({ cls: "todo-list-submenu-item-label", text: list.isDefault ? "移动到任务" : list.name });
+        button.createDiv({ cls: "todo-list-submenu-item-label", text: list.isDefault ? t("移动到任务") : list.name });
         button.addEventListener("click", () => { runAsyncAction((async () => {
           await this.plugin.taskService.update(task.id, { listId: list.id });
           submenu.remove();
@@ -3650,7 +3657,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     const addListItems = (items: typeof lists): void => {
       for (const list of items.sort((a, b) => a.name.localeCompare(b.name))) {
         submenu.addItem((item) => item
-          .setTitle(list.isDefault ? "移动到任务" : list.name)
+          .setTitle(list.isDefault ? t("移动到任务") : list.name)
           .setIcon(list.icon || "list")
           .onClick(async () => {
             await this.plugin.taskService.update(task.id, { listId: list.id });
@@ -3700,7 +3707,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     const prevBtn = nav.createEl("button", { cls: "todo-review-prev", text: "◀" });
     const titleEl = nav.createSpan({ cls: "todo-review-title", text: this.getReviewTitle() });
     const nextBtn = nav.createEl("button", { cls: "todo-review-next", text: "▶" });
-    const todayBtn = nav.createEl("button", { cls: "todo-review-today-btn", text: "今天" });
+    const todayBtn = nav.createEl("button", { cls: "todo-review-today-btn", text: t("今天") });
 
     const updateView = () => {
       titleEl.textContent = this.getReviewTitle();
@@ -3731,11 +3738,11 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
     const switchEl = header.createDiv({ cls: "todo-review-mode-switch" });
     const modes = ["day", "week", "month", "year"] as const;
-    const modeLabels: Record<string, string> = { day: t("日"), week: t("周"), month: t("月"), year: t("年") };
+    const modeLabels: Record<string, string> = { day: "日", week: "周", month: "月", year: "年" };
     for (const m of modes) {
       const btn = switchEl.createSpan({
         cls: "todo-review-mode-btn" + (m === this.reviewMode ? " active" : ""),
-        text: modeLabels[m],
+        text: t(modeLabels[m]),
       });
       btn.addEventListener("click", () => { runAsyncAction((async () => {
         this.reviewMode = m;

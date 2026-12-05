@@ -1,7 +1,7 @@
 import { App, Modal, setIcon } from "obsidian";
 import { getLunarDisplayText, isLunarSpecialDay } from "../utils/lunar";
 import { ageFromDueDate, currentAge } from "../utils/period";
-import { isEnglish } from "../i18n";
+import { formatSpanishDate, getLanguage, isSpanish, message, spanishWeekdays, t } from "../i18n";
 
 export class DatePickerModal extends Modal {
   private currentDate: Date;
@@ -54,14 +54,14 @@ export class DatePickerModal extends Modal {
     nav.createEl("button", { cls: "todo-dp-nav-btn", text: "\u276e" }).addEventListener("click", () => {
       this.renderCalendar(month === 0 ? year - 1 : year, month === 0 ? 11 : month - 1);
     });
-    nav.createDiv({ cls: "todo-dp-nav-title", text: year + "年" + (month + 1) + "月" });
+    nav.createDiv({ cls: "todo-dp-nav-title", text: isSpanish() ? formatSpanishDate(new Date(year, month, 1), { month: "long", year: "numeric" }) : year + "年" + (month + 1) + "月" });
     nav.createEl("button", { cls: "todo-dp-nav-btn", text: "\u276f" }).addEventListener("click", () => {
       this.renderCalendar(month === 11 ? year + 1 : year, month === 11 ? 0 : month + 1);
     });
 
     // Weekday headers
     const wd = this.contentEl.createDiv({ cls: "todo-dp-weekdays" });
-    ["一","二","三","四","五","六","日"].forEach((d) => wd.createDiv({ cls: "todo-dp-weekday", text: d }));
+    (isSpanish() ? spanishWeekdays(1, "narrow") : ["一","二","三","四","五","六","日"]).forEach((d) => wd.createDiv({ cls: "todo-dp-weekday", text: d }));
 
     // Day grid
     const grid = this.contentEl.createDiv({ cls: "todo-dp-grid" });
@@ -118,7 +118,7 @@ export class DatePickerModal extends Modal {
     presetData.forEach((p) => {
       const btn = presets.createEl("button", { cls: "todo-dp-preset-btn" });
       setIcon(btn, p.icon);
-      btn.createSpan({ text: p.label });
+      btn.createSpan({ text: t(p.label) });
       btn.addEventListener("click", () => {
         this.selectedHour = p.hour;
         this.selectedMinute = p.minute;
@@ -136,8 +136,8 @@ export class DatePickerModal extends Modal {
     });
     // Action buttons
     const actions = this.contentEl.createDiv({ cls: "todo-dp-actions" });
-    actions.createEl("button", { text: "取消" }).addEventListener("click", () => this.close());
-    actions.createEl("button", { text: "保存", cls: "mod-cta" }).addEventListener("click", () => {
+    actions.createEl("button", { text: t("取消") }).addEventListener("click", () => this.close());
+    actions.createEl("button", { text: t("保存"), cls: "mod-cta" }).addEventListener("click", () => {
       this.currentDate.setHours(this.selectedHour, this.selectedMinute);
       const isoStr = this.formatIso(this.currentDate, this.selectedHour, this.selectedMinute);
       this.onSelect(isoStr);
@@ -171,7 +171,7 @@ export class AgePickerModal extends Modal {
 
     // Current age info
     const infoEl = this.contentEl.createDiv({ cls: "todo-age-info" });
-    infoEl.createSpan({ text: "\u5f53\u524d\u5e74\u9f84\uff1a" + this.currentAge + " \u5c81" });
+    infoEl.createSpan({ text: message("当前年龄：{age} 岁", { age: this.currentAge }) });
 
     // Age selector row
     const selectorRow = this.contentEl.createDiv({ cls: "todo-age-selector" });
@@ -219,8 +219,8 @@ export class AgePickerModal extends Modal {
 
     // Action buttons
     const actions = this.contentEl.createDiv({ cls: "todo-age-actions" });
-    actions.createEl("button", { text: "\u53d6\u6d88" }).addEventListener("click", () => this.close());
-    actions.createEl("button", { text: "\u4fdd\u5b58", cls: "mod-cta" }).addEventListener("click", () => {
+    actions.createEl("button", { text: t("取消") }).addEventListener("click", () => this.close());
+    actions.createEl("button", { text: t("保存"), cls: "mod-cta" }).addEventListener("click", () => {
       const bd = new Date(this.birthday);
       const dueDate = new Date(bd.getFullYear() + this.selectedAge, bd.getMonth(), bd.getDate());
       const pad = (n: number) => String(n).padStart(2, "0");
@@ -242,44 +242,44 @@ export class RecurrencePickerModal extends Modal {
 
   onOpen(): void {
     this.contentEl.addClass("todo-recurrence-picker");
-    this.contentEl.createDiv({ cls: "todo-rec-title", text: "设置重复" });
+    this.contentEl.createDiv({ cls: "todo-rec-title", text: t("设置重复") });
 
     const options: { label: string; value: string }[] = [
       { label: "每天", value: "daily" },
       { label: "每周", value: "weekly" },
       { label: "每月", value: "monthly" },
       { label: "每年", value: "yearly" },
-      ...(!isEnglish() ? [{ label: "每年（农历）", value: "lunar-yearly" }] : []),
+      ...(getLanguage() === "zh" ? [{ label: "每年（农历）", value: "lunar-yearly" }] : []),
     ];
 
     options.forEach((opt) => {
       const item = this.contentEl.createDiv({ cls: "todo-rec-option" + (this.currentRecurrence === opt.value ? " is-selected" : "") });
-      item.textContent = opt.label;
+      item.textContent = t(opt.label);
       item.addEventListener("click", () => { this.onSelect(opt.value); this.close(); });
     });
 
     const customItem = this.contentEl.createDiv({ cls: "todo-rec-option" });
-    customItem.textContent = "自定义";
+    customItem.textContent = t("自定义");
     customItem.addEventListener("click", () => { this.contentEl.empty(); this.renderCustomPanel(); });
   }
 
   onClose(): void { this.contentEl.empty(); }
 
   private renderCustomPanel(): void {
-    this.contentEl.createDiv({ cls: "todo-rec-title", text: "自定义重复" });
+    this.contentEl.createDiv({ cls: "todo-rec-title", text: t("自定义重复") });
 
     const intervalRow = this.contentEl.createDiv({ cls: "todo-rec-row" });
-    intervalRow.createSpan({ text: "每 " });
+    intervalRow.createSpan({ text: t("每 ") });
     const intervalInput = intervalRow.createEl("input", { cls: "todo-rec-interval-input", attr: { type: "number", min: "1", value: "1" } });
     const unitSelect = intervalRow.createEl("select");
-    [{ v: "day", l: "天" }, { v: "week", l: "周" }, { v: "month", l: "月" }, { v: "year", l: "年" }, ...(!isEnglish() ? [{ v: "lunar-monthly", l: "农历月" }, { v: "lunar-yearly", l: "农历年" }] : [])].forEach((u) => {
-      const opt = unitSelect.createEl("option", { value: u.v, text: u.l });
+    [{ v: "day", l: "天" }, { v: "week", l: "周" }, { v: "month", l: "月" }, { v: "year", l: "年" }, ...(getLanguage() === "zh" ? [{ v: "lunar-monthly", l: "农历月" }, { v: "lunar-yearly", l: "农历年" }] : [])].forEach((u) => {
+      const opt = unitSelect.createEl("option", { value: u.v, text: t(u.l) });
       if (u.v === "day") opt.selected = true;
     });
 
     const actions = this.contentEl.createDiv({ cls: "todo-dp-actions" });
-    actions.createEl("button", { text: "取消" }).addEventListener("click", () => { this.contentEl.empty(); this.onOpen(); });
-    actions.createEl("button", { text: "保存", cls: "mod-cta" }).addEventListener("click", () => {
+    actions.createEl("button", { text: t("取消") }).addEventListener("click", () => { this.contentEl.empty(); this.onOpen(); });
+    actions.createEl("button", { text: t("保存"), cls: "mod-cta" }).addEventListener("click", () => {
       const interval = Math.max(1, parseInt(intervalInput.value) || 1);
       const unit = unitSelect.value;
         const rec = unit.startsWith("lunar-") ? unit : "custom:" + interval + ":" + unit;

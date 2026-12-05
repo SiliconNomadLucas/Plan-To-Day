@@ -1,5 +1,5 @@
 import { App, Modal, setIcon } from "obsidian";
-import { t } from "../i18n";
+import { t, systemTagName } from "../i18n";
 type ListTag = { id: string; name: string; color: string; icon: string; sortOrder?: number; isDefault?: boolean };
 
 export interface CreateListResult {
@@ -127,7 +127,7 @@ export class CreateListModal extends Modal {
         item.style.setProperty("--tag-color", tag.color);
         const icon = item.createSpan({ cls: "todo-create-list-tag-icon" });
         setIcon(icon, tag.icon);
-        item.createSpan({ text: tag.name });
+        item.createSpan({ text: systemTagName(tag) });
         item.addEventListener("click", () => {
           if (this.selectedTags.includes(tag.id)) this.selectedTags = this.selectedTags.filter((id) => id !== tag.id);
           else this.selectedTags = [...this.selectedTags, tag.id];

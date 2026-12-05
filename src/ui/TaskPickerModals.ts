@@ -3,7 +3,7 @@ import type { TodoPluginLike } from "../views/TodoView";
 import type { Task, PlanKind } from "../models/Task";
 import type { TaskService } from "../services/TaskService";
 import { getPeriodKeyForDate, getParentPeriodKey } from "../utils/period";
-import { systemTagName } from "../i18n";
+import { systemTagName, t } from "../i18n";
 
 export class TagPickerModal extends Modal {
   private plugin: TodoPluginLike;
@@ -21,11 +21,11 @@ export class TagPickerModal extends Modal {
 
   onOpen(): void {
     this.contentEl.addClass("todo-tag-picker");
-    this.contentEl.createDiv({ cls: "todo-tag-picker-title", text: "选择标签" });
+    this.contentEl.createDiv({ cls: "todo-tag-picker-title", text: t("选择标签") });
 
     const searchInput = this.contentEl.createEl("input", {
       cls: "todo-tag-picker-search",
-      attr: { type: "text", placeholder: "搜索标签..." },
+      attr: { type: "text", placeholder: t("搜索标签...") },
     });
 
     const gridEl = this.contentEl.createDiv({ cls: "todo-tag-picker-grid" });
@@ -34,7 +34,7 @@ export class TagPickerModal extends Modal {
     const renderGrid = (filter: string) => {
       gridEl.empty();
       const lower = filter.toLowerCase();
-      const filtered = allTags.filter((t) => !lower || t.name.toLowerCase().includes(lower));
+      const filtered = allTags.filter((t) => !lower || systemTagName(t).toLowerCase().includes(lower));
       for (const tag of filtered) {
         const isSelected = this.selectedIds.includes(tag.id);
         const opt = gridEl.createDiv({ cls: "todo-tag-option" + (isSelected ? " is-selected" : "") });
@@ -59,7 +59,7 @@ export class TagPickerModal extends Modal {
         });
       }
       if (filtered.length === 0) {
-        gridEl.createDiv({ cls: "todo-tag-picker-empty", text: "没有匹配的标签" });
+        gridEl.createDiv({ cls: "todo-tag-picker-empty", text: t("没有匹配的标签") });
       }
     };
 
@@ -67,7 +67,7 @@ export class TagPickerModal extends Modal {
     renderGrid("");
 
     const actions = this.contentEl.createDiv({ cls: "todo-tag-picker-actions" });
-    actions.createEl("button", { text: "关闭", cls: "mod-cta" }).addEventListener("click", () => this.close());
+    actions.createEl("button", { text: t("关闭"), cls: "mod-cta" }).addEventListener("click", () => this.close());
   }
 
   onClose(): void { this.contentEl.empty(); }
@@ -101,8 +101,8 @@ export class ParentPickerModal extends Modal {
   onOpen(): void {
     this.contentEl.addClass("todo-parent-picker");
     const title = this.mode === "parent" ? "\u9009\u62e9\u7236\u4efb\u52a1" : "\u9009\u62e9\u5b50\u4efb\u52a1";
-    this.contentEl.createDiv({ cls: "todo-parent-picker-title", text: title });
-    const searchInput = this.contentEl.createEl("input", { cls: "todo-parent-picker-search", attr: { type: "text", placeholder: "\u641c\u7d22\u4efb\u52a1..." } });
+    this.contentEl.createDiv({ cls: "todo-parent-picker-title", text: t(title) });
+    const searchInput = this.contentEl.createEl("input", { cls: "todo-parent-picker-search", attr: { type: "text", placeholder: t("搜索任务...") } });
     const listEl = this.contentEl.createDiv({ cls: "todo-parent-picker-list" });
     const CHILD_KIND: Record<string, string> = { life: "year", year: "quarter", quarter: "month", month: "week" };
     const PARENT_KIND: Record<string, string> = { year: "life", quarter: "year", month: "quarter", week: "month" };
@@ -115,7 +115,7 @@ export class ParentPickerModal extends Modal {
     const renderList = (filter: string) => {
       listEl.empty();
       if (!targetKind && !isOrdinaryTask && !isWeekPlanChildPicker) {
-        listEl.createDiv({ cls: "todo-parent-picker-empty", text: "\u65e0\u53ef\u9009\u4efb\u52a1" });
+        listEl.createDiv({ cls: "todo-parent-picker-empty", text: t("无可选任务") });
         return;
       }
       const all = this.ts.getAll().filter((t) => {
@@ -157,17 +157,17 @@ export class ParentPickerModal extends Modal {
       const matched = filter ? all.filter((t) => (t.title || "").toLowerCase().includes(lower)) : all;
       const shown = matched.slice(0, 30);
       if (shown.length === 0) {
-        listEl.createDiv({ cls: "todo-parent-picker-empty", text: "\u65e0\u5339\u914d\u4efb\u52a1" });
+        listEl.createDiv({ cls: "todo-parent-picker-empty", text: t("无匹配任务") });
         return;
       }
-      for (const t of shown) {
+      for (const task of shown) {
         const item = listEl.createDiv({ cls: "todo-parent-picker-item" });
-        item.createSpan({ cls: "todo-parent-picker-item-title", text: t.title || "\u672a\u547d\u547d" });
-        if (t.planPeriodKey) {
-          item.createSpan({ cls: "todo-parent-picker-item-badge", text: t.planPeriodKey });
+        item.createSpan({ cls: "todo-parent-picker-item-title", text: task.title || t("未命命") });
+        if (task.planPeriodKey) {
+          item.createSpan({ cls: "todo-parent-picker-item-badge", text: task.planPeriodKey });
         }
         item.addEventListener("click", () => {
-          this.onSelect(t.id);
+          this.onSelect(task.id);
           this.close();
         });
       }};
