@@ -118,6 +118,7 @@ describe("plan renderers", () => {
       getWeekPlanMoveOptions: () => [],
       refreshLists: async () => undefined,
       confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
     });
 
     await renderer.renderGoalDashboard("year");
@@ -183,6 +184,7 @@ describe("plan renderers", () => {
       getWeekPlanMoveOptions: () => [],
       refreshLists: async () => undefined,
       confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
     });
     const getData = vi.fn((key: string) => key === "text/plain" ? "quarter-goal" : "");
     const preventDefault = vi.fn();
@@ -210,6 +212,153 @@ describe("plan renderers", () => {
       tags: ["health"],
       isImportant: true,
     }]);
+  });
+
+  it("creates a linked annual goal when a life goal of the viewed year is dropped", async () => {
+    const lifeGoal = createTask({
+      id: "life-goal",
+      title: "Improve health",
+      planKind: "life",
+      planPeriodKey: "28",
+      dueDate: "2026-07-05T07:00:00",
+      tags: ["health"],
+      isImportant: true,
+    });
+    const farLifeGoal = createTask({
+      id: "life-far",
+      title: "Financial freedom",
+      planKind: "life",
+      planPeriodKey: "50",
+      dueDate: "2048-07-05T07:00:00",
+    });
+    const tasks = [lifeGoal, farLifeGoal];
+    const created: Array<Partial<Task>> = [];
+    const service = {
+      getAll: () => tasks,
+      getChildrenOf: (parentId: string) => tasks.filter((task) => task.parentId === parentId),
+      getParentOf: () => undefined,
+      getByPlanKindAndPeriod: (kind: string, periodKey: string) =>
+        tasks.filter((task) => task.planKind === kind && task.planPeriodKey === periodKey),
+      create: vi.fn(async (fields: Partial<Task>) => {
+        created.push(fields);
+        return createTask(fields);
+      }),
+      update: vi.fn(async () => undefined),
+    };
+    const plugin = {
+      taskService: service,
+      tagService: { getAll: () => [] },
+      settings: { activeViewNav: "plan", goalViewMode: "card", birthday: "1998-07-05" },
+      saveSettings: vi.fn(async () => undefined),
+    } as unknown as TodoPluginLike;
+    const root = new TestElement();
+    const renderer = new GoalDashboardRenderer(plugin, new PlanGroupRenderer(service, {
+      renderTaskRow: () => undefined,
+      isMobile: () => false,
+      promptPlanCreate: async () => undefined,
+      onTaskCreated: async () => undefined,
+    }), {
+      getTaskListEl: () => root as unknown as HTMLDivElement,
+      getQuickContainerEl: () => new TestElement() as unknown as HTMLDivElement,
+      getActivePlanKind: () => "year",
+      isMobile: () => false,
+      openTask: async () => undefined,
+      promptPlanCreate: async () => undefined,
+      getWeekPlanMoveOptions: () => [],
+      refreshLists: async () => undefined,
+      confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
+    });
+    const getData = vi.fn((key: string) => key === "text/plain" ? "life-goal" : "");
+    const preventDefault = vi.fn();
+    const stopPropagation = vi.fn();
+
+    await renderer.renderGoalDashboard("year");
+
+    // 只展示当年（2026）的人生目标
+    expect(root.find((element) => element.getAttribute("data-task-id") === "life-goal")).toBeDefined();
+    expect(root.find((element) => element.getAttribute("data-task-id") === "life-far")).toBeUndefined();
+
+    const dropZone = root.find((element) => element.className.includes("todo-quarter-goal-drop-zone"))!;
+    await dropZone.triggerAsync("drop", {
+      target: dropZone,
+      dataTransfer: { getData: getData, dropEffect: "" },
+      preventDefault,
+      stopPropagation,
+    });
+    expect(getData).toHaveBeenCalledWith("text/plain");
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(stopPropagation).toHaveBeenCalledOnce();
+    expect(created).toEqual([{
+      title: "Improve health",
+      planKind: "year",
+      planPeriodKey: "2026",
+      parentId: "life-goal",
+      tags: ["health"],
+      isImportant: true,
+    }]);
+  });
+
+  it("links an existing same-title annual goal instead of creating a duplicate, and skips already-linked life goals", async () => {
+    const lifeGoal = createTask({ id: "life-goal", title: "Improve health", planKind: "life", planPeriodKey: "28", dueDate: "2026-07-05T07:00:00" });
+    const sameTitleGoal = createTask({ id: "same-title", title: " improve health ", planKind: "year", planPeriodKey: "2026" });
+    const linkedGoal = createTask({ id: "linked-year", title: "Read 12 books", planKind: "year", planPeriodKey: "2026", parentId: "life-linked" });
+    const linkedLifeGoal = createTask({ id: "life-linked", title: "Read 12 books", planKind: "life", planPeriodKey: "28", dueDate: "2026-07-05T07:00:00" });
+    const tasks = [lifeGoal, sameTitleGoal, linkedGoal, linkedLifeGoal];
+    const service = {
+      getAll: () => tasks,
+      getChildrenOf: (parentId: string) => tasks.filter((task) => task.parentId === parentId),
+      getParentOf: () => undefined,
+      getByPlanKindAndPeriod: (kind: string, periodKey: string) =>
+        tasks.filter((task) => task.planKind === kind && task.planPeriodKey === periodKey),
+      create: vi.fn(async (fields: Partial<Task>) => {
+        tasks.push(createTask(fields));
+        return createTask(fields);
+      }),
+      update: vi.fn(async () => undefined),
+    };
+    const plugin = {
+      taskService: service,
+      tagService: { getAll: () => [] },
+      settings: { activeViewNav: "plan", goalViewMode: "card", birthday: "1998-07-05" },
+      saveSettings: vi.fn(async () => undefined),
+    } as unknown as TodoPluginLike;
+    const root = new TestElement();
+    const renderer = new GoalDashboardRenderer(plugin, new PlanGroupRenderer(service, {
+      renderTaskRow: () => undefined,
+      isMobile: () => false,
+      promptPlanCreate: async () => undefined,
+      onTaskCreated: async () => undefined,
+    }), {
+      getTaskListEl: () => root as unknown as HTMLDivElement,
+      getQuickContainerEl: () => new TestElement() as unknown as HTMLDivElement,
+      getActivePlanKind: () => "year",
+      isMobile: () => false,
+      openTask: async () => undefined,
+      promptPlanCreate: async () => undefined,
+      getWeekPlanMoveOptions: () => [],
+      refreshLists: async () => undefined,
+      confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
+    });
+    const dropOn = async (dragId: string) => {
+      const dropZone = root.find((element) => element.className.includes("todo-quarter-goal-drop-zone"))!;
+      await dropZone.triggerAsync("drop", {
+        target: dropZone,
+        dataTransfer: { getData: (key: string) => key === "text/plain" ? dragId : "", dropEffect: "" },
+        preventDefault: () => undefined,
+        stopPropagation: () => undefined,
+      });
+    };
+
+    await renderer.renderGoalDashboard("year");
+    await dropOn("life-goal");
+    expect(service.create).not.toHaveBeenCalled();
+    expect(service.update).toHaveBeenCalledWith("same-title", { parentId: "life-goal" });
+
+    await dropOn("life-linked");
+    expect(service.create).not.toHaveBeenCalled();
+    expect(service.update).toHaveBeenCalledTimes(1);
   });
 
   it("offers quarter-contained months in the goal period move menu", async () => {
@@ -255,6 +404,7 @@ describe("plan renderers", () => {
       getWeekPlanMoveOptions: () => [],
       refreshLists: async () => undefined,
       confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
     });
     renderer.periodKey = "2026-10";
     Menu.instances = [];

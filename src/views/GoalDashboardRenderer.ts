@@ -4,7 +4,7 @@ import type { TodoPluginLike } from "./TodoView";
 import { PlanGroupRenderer } from "./PlanGroupRenderer";
 import { extractLocalDate } from "../utils/recurrence";
 import { currentPeriodKey, getParentPeriodKey, getSubPeriodKeysForParent, localTodayStr, subGroupLabel } from "../utils/period";
-import { shiftGoalPeriodKey, summarizeGoalPeriod } from "../utils/goal-dashboard";
+import { shiftGoalPeriodKey, summarizeGoalPeriod, getLifeGoalsForYear } from "../utils/goal-dashboard";
 import { localizedPeriodLabel, localizedSubGroupLabel } from "../utils/plan-labels";
 import { isEnglish, localizeDom, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
@@ -19,6 +19,20 @@ interface GoalDashboardHost {
   getWeekPlanMoveOptions(goal: Task): string[];
   refreshLists(): Promise<void>;
   confirmQuarterGoal(): Promise<boolean>;
+  confirmAnnualGoal(): Promise<boolean>;
+}
+
+/** 可拖拽来源目标区配置：月度=季度目标，年度=当年人生目标。 */
+interface GoalLinkSource {
+  parentKind: "quarter" | "life";
+  childKind: "month" | "year";
+  periodKey: string;
+  label: string;
+  emptyText: string;
+  alreadyLinkedText: string;
+  dropText: string;
+  confirm: () => Promise<boolean>;
+  tasks: Task[];
 }
 
 export class GoalDashboardRenderer {
@@ -115,11 +129,44 @@ export class GoalDashboardRenderer {
     addStatCard("完成率", summary.completionRate + "%", "pie-chart", summary.completionRate >= 100 ? "todo-goal-stat-rate-full" : undefined);
     localizeDom(this.taskListEl);
 
-    let quarterDropZone: HTMLDivElement | null = null;
-    let isDraggingQuarterGoal = false;
-    if (kind === "month" && this.plugin.settings.goalViewMode !== "list") {
+    const isCardMode = this.plugin.settings.goalViewMode !== "list";
+    let linkSource: GoalLinkSource | null = null;
+    if (kind === "month") {
+      const quarterKey = getParentPeriodKey("month", periodKey);
+      if (quarterKey) {
+        linkSource = {
+          parentKind: "quarter",
+          childKind: "month",
+          periodKey,
+          label: isEnglish() ? this.localizedSubGroupLabel("quarter", quarterKey) + " Goals" : subGroupLabel("quarter", quarterKey) + " 目标",
+          emptyText: t("暂无季度目标"),
+          alreadyLinkedText: t("该季度目标已关联当前月份目标"),
+          dropText: t("释放以创建同名月度目标"),
+          confirm: () => this.host.confirmQuarterGoal(),
+          tasks: this.plugin.taskService.getByPlanKindAndPeriod("quarter", quarterKey),
+        };
+      }
+    } else if (kind === "year") {
+      linkSource = {
+        parentKind: "life",
+        childKind: "year",
+        periodKey,
+        label: isEnglish() ? "Life Goals of " + periodKey : periodKey + " 年人生目标",
+        emptyText: t("暂无人生目标"),
+        alreadyLinkedText: t("该人生目标已关联当前年度目标"),
+        dropText: t("释放以创建同名年度目标"),
+        confirm: () => this.host.confirmAnnualGoal(),
+        tasks: getLifeGoalsForYear(goalAllTasks, this.plugin.settings.birthday, periodKey),
+      };
+    }
+
+    let linkDropZone: HTMLDivElement | null = null;
+    let isDraggingSourceGoal = false;
+    // 来源目标卡片区（月度=季度目标 / 年度=当年人生目标），拖拽卡片到下方投放区创建同名子目标
+    if (linkSource && isCardMode) {
+      const source = linkSource;
       goalContent.addEventListener("dragover", (ev) => {
-        if (!isDraggingQuarterGoal) return;
+        if (!isDraggingSourceGoal) return;
         const rect = goalContent.getBoundingClientRect();
         const edge = 56;
         let delta = 0;
@@ -130,81 +177,53 @@ export class GoalDashboardRenderer {
         }
         if (delta !== 0) goalContent.scrollTop += delta;
       });
-    }
-    // Monthly view: show quarterly goals as draggable cards
-    if (kind === "month" && this.plugin.settings.goalViewMode !== "list") {
-      const quarterKey = getParentPeriodKey("month", periodKey);
-      if (quarterKey) {
-        const quarterTasks = this.plugin.taskService.getByPlanKindAndPeriod("quarter", quarterKey);
-        const qSection = goalContent.createDiv({ cls: "todo-goal-quarter-section" });
-        qSection.createDiv({ cls: "todo-goal-quarter-label", text: isEnglish() ? this.localizedSubGroupLabel("quarter", quarterKey) + " Goals" : subGroupLabel("quarter", quarterKey) + " 目标" });
-        const qScroll = qSection.createDiv({ cls: "todo-goal-quarter-scroll" });
-        for (const qt of quarterTasks) {
-          const qCard = qScroll.createDiv({ cls: "todo-goal-quarter-card", attr: { "data-task-id": qt.id, draggable: "true" } });
-          qCard.createSpan({ cls: "todo-goal-quarter-card-title", text: qt.title });
-          const qChildren = this.plugin.taskService.getChildrenOf(qt.id);
-          const qDone = qChildren.filter(c => c.isCompleted).length;
-          if (qChildren.length > 0) {
-            qCard.createSpan({ cls: "todo-goal-quarter-card-meta", text: qDone + "/" + qChildren.length });
-          }
-          qCard.addEventListener("dragstart", (ev) => {
-            ev.dataTransfer!.setData("text/plain", qt.id);
-            isDraggingQuarterGoal = true;
-            qCard.addClass("dragging");
-            quarterDropZone?.addClass("is-active");
-          });
-          qCard.addEventListener("dragend", () => {
-            isDraggingQuarterGoal = false;
-            qCard.removeClass("dragging");
-            quarterDropZone?.removeClass("is-active");
-          });
+      const sourceSection = goalContent.createDiv({ cls: "todo-goal-quarter-section" });
+      sourceSection.createDiv({ cls: "todo-goal-quarter-label", text: source.label });
+      const sourceScroll = sourceSection.createDiv({ cls: "todo-goal-quarter-scroll" });
+      for (const sourceGoal of source.tasks) {
+        const sourceCard = sourceScroll.createDiv({ cls: "todo-goal-quarter-card", attr: { "data-task-id": sourceGoal.id, draggable: "true" } });
+        sourceCard.createSpan({ cls: "todo-goal-quarter-card-title", text: sourceGoal.title });
+        const sourceChildren = this.plugin.taskService.getChildrenOf(sourceGoal.id);
+        const sourceDone = sourceChildren.filter((child) => child.isCompleted).length;
+        if (sourceChildren.length > 0) {
+          sourceCard.createSpan({ cls: "todo-goal-quarter-card-meta", text: sourceDone + "/" + sourceChildren.length });
         }
-        if (quarterTasks.length === 0) {
-          qScroll.createDiv({ cls: "todo-goal-quarter-empty", text: t("暂无季度目标") });
-        }
+        sourceCard.addEventListener("dragstart", (ev) => {
+          ev.dataTransfer!.setData("text/plain", sourceGoal.id);
+          isDraggingSourceGoal = true;
+          sourceCard.addClass("dragging");
+          linkDropZone?.addClass("is-active");
+        });
+        sourceCard.addEventListener("dragend", () => {
+          isDraggingSourceGoal = false;
+          sourceCard.removeClass("dragging");
+          linkDropZone?.removeClass("is-active");
+        });
+      }
+      if (source.tasks.length === 0) {
+        sourceScroll.createDiv({ cls: "todo-goal-quarter-empty", text: source.emptyText });
       }
     }
 
-    if (kind === "month") {
-      quarterDropZone = goalContent.createDiv({ cls: "todo-quarter-goal-drop-zone", text: t("释放以创建同名月度目标") });
-      quarterDropZone.addEventListener("dragover", (ev) => {
+    if (linkSource) {
+      const source = linkSource;
+      linkDropZone = goalContent.createDiv({ cls: "todo-quarter-goal-drop-zone", text: source.dropText });
+      const dropZone = linkDropZone;
+      dropZone.addEventListener("dragover", (ev) => {
         ev.preventDefault();
         if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy";
       });
-      quarterDropZone.addEventListener("drop", (ev) => { runAsyncAction((async () => {
+      dropZone.addEventListener("drop", (ev) => { runAsyncAction((async () => {
         ev.preventDefault();
         ev.stopPropagation();
-        quarterDropZone?.removeClass("is-active");
+        dropZone.removeClass("is-active");
         const dragId = ev.dataTransfer?.getData("text/plain");
-        const quarterGoal = this.plugin.taskService.getAll().find((task) => task.id === dragId && task.planKind === "quarter");
-        if (!quarterGoal || !isCurrentRender()) return;
+        const parent = this.plugin.taskService.getAll().find((task) => task.id === dragId && task.planKind === source.parentKind);
+        if (!parent || !isCurrentRender()) return;
 
-        const linkedMonthlyGoal = this.plugin.taskService.getChildrenOf(quarterGoal.id)
-          .find((task) => task.planKind === "month" && task.planPeriodKey === periodKey);
-        if (linkedMonthlyGoal) {
-          new Notice(t("该季度目标已关联当前月份目标"));
-          return;
-        }
-
-        const confirmed = await this.host.confirmQuarterGoal();
-        if (!confirmed) return;
-        if (!isCurrentRender()) return;
-
-        const currentMonthGoals = this.plugin.taskService.getByPlanKindAndPeriod("month", periodKey);
-        const sameTitleGoal = currentMonthGoals.find((task) => task.title.trim().toLocaleLowerCase() === quarterGoal.title.trim().toLocaleLowerCase());
-        if (sameTitleGoal) {
-          await this.plugin.taskService.update(sameTitleGoal.id, { parentId: quarterGoal.id });
-        } else {
-          await this.plugin.taskService.create({
-            title: quarterGoal.title,
-            planKind: "month",
-            planPeriodKey: periodKey,
-            parentId: quarterGoal.id,
-            tags: [...quarterGoal.tags],
-            isImportant: quarterGoal.isImportant,
-          });
-        }
-        await this.renderGoalDashboard("month");
+        const linked = await this.linkGoalFromSource(parent, source, isCurrentRender);
+        if (!linked) return;
+        await this.renderGoalDashboard(kind);
       })(), "GoalDashboardRenderer interaction"); });
     }
 
@@ -271,16 +290,18 @@ export class GoalDashboardRenderer {
       card.tabIndex = 0;
       card.setAttribute("role", "button");
 
-      // Drop handler: associate dragged quarterly goal with this monthly goal
-      if (kind === "month") {
+      // Drop handler: associate dragged source goal (quarter for month view / life for year view) with this goal
+      if ((kind === "month" && goal.planKind === "month") || (kind === "year" && goal.planKind === "year")) {
+        const acceptKind: PlanKind = kind === "month" ? "quarter" : "life";
         card.addEventListener("dragover", (ev) => { ev.preventDefault(); card.addClass("todo-goal-card-drop-hover"); });
         card.addEventListener("dragleave", () => { card.removeClass("todo-goal-card-drop-hover"); });
         card.addEventListener("drop", (ev) => { runAsyncAction((async () => {
           ev.preventDefault();
           card.removeClass("todo-goal-card-drop-hover");
           const dragId = ev.dataTransfer?.getData("text/plain");
-          if (dragId && dragId !== goal.id) {
-            await this.plugin.taskService.update(goal.id, { parentId: dragId });
+          const dragged = this.plugin.taskService.getAll().find((task) => task.id === dragId && task.planKind === acceptKind);
+          if (dragged && dragged.id !== goal.id) {
+            await this.plugin.taskService.update(goal.id, { parentId: dragged.id });
             await this.renderGoalDashboard(kind);
           }
         })(), "GoalDashboardRenderer interaction"); });
@@ -579,6 +600,38 @@ export class GoalDashboardRenderer {
       targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     }
+  }
+
+  /**
+   * 把来源目标（季度/人生）关联到当前周期的同名子目标；没有同名目标时创建。
+   * 已关联则提示并返回 false。返回 true 表示调用方需要重渲染。
+   */
+  private async linkGoalFromSource(parent: Task, source: GoalLinkSource, isCurrent: () => boolean): Promise<boolean> {
+    const alreadyLinked = this.plugin.taskService.getChildrenOf(parent.id)
+      .find((task) => task.planKind === source.childKind && task.planPeriodKey === source.periodKey);
+    if (alreadyLinked) {
+      new Notice(source.alreadyLinkedText);
+      return false;
+    }
+
+    const confirmed = await source.confirm();
+    if (!confirmed || !isCurrent()) return false;
+
+    const sameTitleGoal = this.plugin.taskService.getByPlanKindAndPeriod(source.childKind, source.periodKey)
+      .find((task) => task.title.trim().toLocaleLowerCase() === parent.title.trim().toLocaleLowerCase());
+    if (sameTitleGoal) {
+      await this.plugin.taskService.update(sameTitleGoal.id, { parentId: parent.id });
+    } else {
+      await this.plugin.taskService.create({
+        title: parent.title,
+        planKind: source.childKind,
+        planPeriodKey: source.periodKey,
+        parentId: parent.id,
+        tags: [...parent.tags],
+        isImportant: parent.isImportant,
+      });
+    }
+    return true;
   }
 
   private refreshGoalCardAndStats(goalId: string, kind: "year" | "month"): void {

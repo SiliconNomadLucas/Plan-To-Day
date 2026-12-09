@@ -345,6 +345,12 @@ export class TodoView extends ItemView {
         "创建月度目标",
         false,
       ).openAndConfirm(),
+      confirmAnnualGoal: () => new ConfirmModal(
+        this.app,
+        "是否为当前年份创建同名年度目标，并关联此人生目标？",
+        "创建年度目标",
+        false,
+      ).openAndConfirm(),
     });
     this.lifePlanRenderer = new LifePlanRenderer({
       getTasks: () => this.plugin.taskService.getAll(),
@@ -696,6 +702,8 @@ export class TodoView extends ItemView {
       this.showMobilePanel("detail");
     }, (taskId) => {
       void this.navigateFromScheduleSidebar(taskId);
+    }, (taskId) => {
+      this.revealRecurrenceFocusTask(taskId);
     });
     this.aiView = new AIRecommendationView(this.plugin, detailRoot, () => {
       const layout = this.containerEl.querySelector(".todo-layout");
@@ -2452,6 +2460,29 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
   scrollTaskIntoView(taskId: string): void {
     const el = this.taskListEl?.querySelector<HTMLElement>(`[data-task-id="${taskId}"]`);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  /** 设置重复后高亮并滚动到聚焦实例；实例不在当前视图时提示最近一次日期 */
+  private revealRecurrenceFocusTask(taskId: string): void {
+    let attempts = 0;
+    const tryReveal = () => {
+      const task = this.plugin.taskService.getAll().find((item) => item.id === taskId);
+      if (!task) return;
+      const row = this.taskListEl?.querySelector<HTMLElement>(`[data-task-id="${taskId}"]`);
+      if (row) {
+        this.highlightSelectedTask(taskId);
+        this.scrollTaskIntoView(taskId);
+        return;
+      }
+      if (attempts < 6) {
+        attempts += 1;
+        window.setTimeout(tryReveal, 80);
+        return;
+      }
+      const date = extractLocalDate(task.startDate ?? "") || extractLocalDate(task.dueDate ?? "");
+      new Notice(isEnglish() ? "Recurrence saved. Next occurrence: " + date : "已保存重复任务，最近一次：" + date);
+    };
+    window.setTimeout(tryReveal, 60);
   }
 
   private async renderPlanView(kind: PlanKind): Promise<void> {

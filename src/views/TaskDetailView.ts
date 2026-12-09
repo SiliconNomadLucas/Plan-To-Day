@@ -6,7 +6,7 @@ import { ResourceSuggestModal } from "../ui/ResourceSuggestModal";
 import { ConfirmModal, NoteEditModal, WeekSplitModal } from "../ui/TaskEditModals";
 import { AgePickerModal, DatePickerModal, RecurrencePickerModal } from "../ui/TaskDateModals";
 import { ParentPickerModal, TagPickerModal } from "../ui/TaskPickerModals";
-import { formatRecurrenceDisplay } from "../utils/recurrence";
+import { formatRecurrenceDisplay, pickRecurrenceFocusTask } from "../utils/recurrence";
 import { localTodayStr, ageFromDueDate } from "../utils/period";
 import { isEnglish, localizeDom, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
@@ -33,13 +33,14 @@ export class TaskDetailView {
   private onClose?: () => void;
   private onNavigateToTask?: (taskId: string) => void;
   private onScheduleItemNavigate?: (taskId: string) => void;
+  private onFocusTask?: (taskId: string) => void;
   private onOpen?: () => void;
   private historyStack: { taskId: string; title: string }[] = [];
   private scheduleSummary: { title: string; items: ScheduleSidebarItem[] } | null = null;
   private displayedTitle = "";
   private displayedNote = "";
 
-  constructor(app: App, plugin: TodoPluginLike, root: HTMLElement, onTaskUpdated?: (taskId: string) => void, onClose?: () => void, onNavigateToTask?: (taskId: string) => void, onOpen?: () => void, onScheduleItemNavigate?: (taskId: string) => void) {
+  constructor(app: App, plugin: TodoPluginLike, root: HTMLElement, onTaskUpdated?: (taskId: string) => void, onClose?: () => void, onNavigateToTask?: (taskId: string) => void, onOpen?: () => void, onScheduleItemNavigate?: (taskId: string) => void, onFocusTask?: (taskId: string) => void) {
     this.app = app;
     this.plugin = plugin;
     this.root = root;
@@ -48,6 +49,7 @@ export class TaskDetailView {
     this.onNavigateToTask = onNavigateToTask;
     this.onOpen = onOpen;
     this.onScheduleItemNavigate = onScheduleItemNavigate;
+    this.onFocusTask = onFocusTask;
     this.root.addClass("todo-detail-panel");
     this.renderEmpty();
   }
@@ -475,13 +477,49 @@ export class TaskDetailView {
       unsetText: "设置重复",
       isSet: hasRec,
       displayText: display,
-      onClick: () => { new RecurrencePickerModal(this.app, task.recurrence, (rec) => { runAsyncAction((async () => { await this.plugin.taskService.setRecurrence(task.id, rec); this.plugin.settings.selectedTaskId = null; await this.plugin.saveSettings(); this.close(); this.onClose?.(); this.onTaskUpdated?.(task.id); })(), "TaskDetailView interaction"); }).open(); },
+      onClick: () => {
+        new RecurrencePickerModal(this.app, task.recurrence, (rec) => {
+          runAsyncAction((async () => {
+            await this.plugin.taskService.setRecurrence(task.id, rec);
+            const focus = rec
+              ? pickRecurrenceFocusTask(this.plugin.taskService.getGroupInstances(task.recurrenceGroupId ?? ""), localTodayStr()) ?? this.getTask()
+              : this.getTask();
+            if (!focus) return;
+            this.plugin.settings.selectedTaskId = focus.id;
+            await this.plugin.saveSettings();
+            this.historyStack = [];
+            this.open(focus.id);
+            this.onTaskUpdated?.(focus.id);
+            this.onFocusTask?.(focus.id);
+          })(), "TaskDetailView interaction");
+        }).open();
+      },
       onClear: () => {
-        // 取消重复：保留当前任务，仅删除更晚的未完成重复实例
+        // 取消重复：保留当前任务，删除更晚的未完成实例；当前实例若被删除则切到最近存活实例
         if (task.recurrenceGroupId && task.recurrence) {
-          void this.plugin.taskService.stopRecurrence(task.recurrenceGroupId, task.id).then((deletedCount) => {
+          const groupId = task.recurrenceGroupId;
+          const taskId = task.id;
+          void this.plugin.taskService.stopRecurrence(groupId, taskId).then(async (deletedCount) => {
             new Notice("已取消重复" + (deletedCount > 0 ? "，删除了 " + deletedCount + " 个未来任务" : ""));
-            this.onTaskUpdated?.(task.id);
+            const currentTask = this.plugin.taskService.getAll().find((item) => item.id === taskId);
+            const survivors = this.plugin.taskService.getGroupInstances(groupId);
+            const focus = currentTask
+              ?? pickRecurrenceFocusTask(survivors, localTodayStr())
+              ?? survivors[0];
+            if (focus) {
+              this.plugin.settings.selectedTaskId = focus.id;
+              await this.plugin.saveSettings();
+              this.historyStack = [];
+              this.open(focus.id);
+              this.onTaskUpdated?.(focus.id);
+              this.onFocusTask?.(focus.id);
+            } else {
+              this.plugin.settings.selectedTaskId = null;
+              await this.plugin.saveSettings();
+              this.close();
+              this.onClose?.();
+              this.onTaskUpdated?.(taskId);
+            }
           });
         } else {
           void this.saveChanges({ recurrence: null });

@@ -1,5 +1,7 @@
 // 重复任务日期计算工具
 
+import type { Task } from "../models/Task";
+
 /** 将 ISO 日期字符串解析为本地日期组件（兼容 UTC 和本地格式） */
 export function parseLocalDate(isoStr: string): { y: number; m: number; d: number } {
   if (!isoStr) { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() }; }
@@ -93,6 +95,20 @@ export function formatRecurrenceDisplay(rec: string): string {
     return "每" + n + unit;
   }
   return rec;
+}
+
+/**
+ * 从重复系列实例中选出详情栏应聚焦的一条：
+ * 优先今天或之后最早的一条未完成实例，否则回退到最早一条；无实例返回 undefined。
+ */
+export function pickRecurrenceFocusTask(instances: Task[], today: string): Task | undefined {
+  const candidates = instances.filter((task) => !task.isDeleted && !task.isCompleted);
+  if (candidates.length === 0) return undefined;
+  const dated = candidates
+    .map((task) => ({ task, date: extractLocalDate(task.startDate ?? "") || extractLocalDate(task.dueDate ?? "") || today }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = dated.find((item) => item.date >= today);
+  return (upcoming ?? dated[0]).task;
 }
 
 // ===== 内部辅助函数（统一本地时间） =====

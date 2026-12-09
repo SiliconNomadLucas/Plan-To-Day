@@ -1,5 +1,6 @@
 import type { Task } from "../models/Task";
 import { extractLocalDate } from "./recurrence";
+import { ageFromDueDate } from "./period";
 
 export function summarizeGoalPeriod(
   tasks: Task[],
@@ -49,4 +50,35 @@ export function shiftGoalPeriodKey(kind: "year" | "month", key: string, delta: n
     month = 1;
   }
   return Math.max(2000, year) + "-" + String(month).padStart(2, "0");
+}
+
+/**
+ * 人生目标所属的目标年份：生日年份 + 年龄。
+ * 年龄优先取 planPeriodKey（人生视图按年龄分组的键），否则由 dueDate 折算；
+ * 生日缺失或无法确定年龄时返回 null。
+ */
+export function lifeGoalTargetYear(task: Task, birthday: string): number | null {
+  if (!birthday) return null;
+  const birthDate = new Date(birthday);
+  if (Number.isNaN(birthDate.getTime())) return null;
+  const ageKey = task.planPeriodKey ?? "";
+  let age: number | null = null;
+  if (/^\d+$/.test(ageKey)) {
+    age = parseInt(ageKey, 10);
+  } else if (task.dueDate) {
+    age = ageFromDueDate(birthday, task.dueDate);
+  }
+  return age === null ? null : birthDate.getFullYear() + age;
+}
+
+/** 某一年份的（未删除、非重复模板的）人生目标，用于年度计划拖拽创建同名年度目标。 */
+export function getLifeGoalsForYear(tasks: Task[], birthday: string, yearKey: string): Task[] {
+  const year = parseInt(yearKey, 10);
+  if (!Number.isInteger(year)) return [];
+  return tasks.filter((task) =>
+    task.planKind === "life"
+    && !task.isDeleted
+    && !task.isRecurrenceTemplate
+    && lifeGoalTargetYear(task, birthday) === year,
+  );
 }

@@ -34,6 +34,9 @@ describe("RecurrenceTaskManager", () => {
     expect(source.isRecurrenceSource).toBe(true);
     expect(instances.length).toBeGreaterThan(1);
     expect(instances[0].dueDate).toContain("T10:00:00");
+    const visible = tasks.filter((task) => !task.isDeleted && !task.isRecurrenceTemplate);
+    expect(visible.some((task) => task.id === "source")).toBe(false);
+    expect(visible.some((task) => task.recurrenceGroupId === source.recurrenceGroupId)).toBe(true);
     expect(getSaveCount()).toBe(1);
   });
 
