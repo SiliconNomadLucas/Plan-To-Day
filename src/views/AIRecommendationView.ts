@@ -1,7 +1,7 @@
 import { Notice, setIcon } from "obsidian";
 import type { TodoPluginLike } from "./TodoView";
 import type { AIRecommendation } from "../services/AIRecommendationService";
-import { t, systemTagName } from "../i18n";
+import { isEnglish, t, systemTagName } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
 export class AIRecommendationView {
@@ -107,7 +107,7 @@ export class AIRecommendationView {
         const tag = this.plugin.tagService.getById(id);
         return tag ? systemTagName(tag) : id;
       });
-      body.createDiv({ cls: "todo-ai-card-tags", text: `${t("标签")}：${names.join(", ")}` });
+      body.createDiv({ cls: "todo-ai-card-tags", text: `${t("标签")}${isEnglish() ? ": " : "："}${names.join(", ")}` });
     }
     if (item.parentId) {
       const parent = this.plugin.taskService.getAll().find((task) => task.id === item.parentId);

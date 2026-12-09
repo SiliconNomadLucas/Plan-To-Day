@@ -870,6 +870,10 @@ export class TaskDetailView {
     const d = new Date(isoValue);
     if (Number.isNaN(d.getTime())) return "";
     const pad = (n: number) => String(n).padStart(2, "0");
+    if (isEnglish()) {
+      const datePart = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(d);
+      return d.getHours() || d.getMinutes() ? datePart + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : datePart;
+    }
     const h = pad(d.getHours());
     const m = pad(d.getMinutes());
     const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -888,6 +892,9 @@ export class TaskDetailView {
     if (!isoValue) return "";
     const d = new Date(isoValue);
     if (Number.isNaN(d.getTime())) return "";
+    if (isEnglish()) {
+      return t("创建于 ") + new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(d);
+    }
     return "创建于 " + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
   }
 

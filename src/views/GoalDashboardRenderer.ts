@@ -82,14 +82,14 @@ export class GoalDashboardRenderer {
     const nav = stickyHeader.createDiv({ cls: "todo-goal-nav" });
     const prevBtn = nav.createEl("button", { cls: "todo-goal-nav-btn", text: "◀" });
     prevBtn.setAttribute("aria-label", t("上一周期"));
-    const labelEl = nav.createSpan({ cls: "todo-goal-nav-label", text: kind === "year" && !isSpanish() ? periodKey + " 年" : periodKey });
+    const labelEl = nav.createSpan({ cls: "todo-goal-nav-label", text: kind === "year" && !isSpanish() && !isEnglish() ? periodKey + " 年" : periodKey });
     const nextBtn = nav.createEl("button", { cls: "todo-goal-nav-btn", text: "▶" });
     nextBtn.setAttribute("aria-label", t("下一周期"));
     const backBtn = nav.createEl("button", { cls: "todo-goal-nav-btn todo-goal-nav-back", text: kind === "year" ? t("回到今年") : t("回到本月") });
     backBtn.setAttribute("aria-label", t("回到当前"));
 
     const updateLabel = () => {
-      labelEl.setText(kind === "year" && !isSpanish() ? (this.periodKey ?? "") + " 年" : (this.periodKey ?? ""));
+      labelEl.setText(kind === "year" && !isSpanish() && !isEnglish() ? (this.periodKey ?? "") + " 年" : (this.periodKey ?? ""));
       localizeDom(nav);
     };
     const shift = (delta: number) => {
@@ -335,7 +335,7 @@ export class GoalDashboardRenderer {
         if (parent) {
           const parentLabelMap: Record<string, string> = { life: "人生目标", year: "年度目标", quarter: "季度目标", month: "月度目标" };
           const parentLabel = parentLabelMap[parent.planKind ?? ""] ?? "上级目标";
-          right.createSpan({ cls: "todo-goal-card-parent-label", text: (isSpanish() ? t(parentLabel) + ": " : parentLabel + "：") + parent.title });
+          right.createSpan({ cls: "todo-goal-card-parent-label", text: (isSpanish() || isEnglish() ? t(parentLabel) + ": " : parentLabel + "：") + parent.title });
         }
         if (goalTags.length > 0) {
           goalTags.forEach((tag, i) => {

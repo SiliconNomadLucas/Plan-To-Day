@@ -17,11 +17,11 @@ describe("Spanish translations", () => {
     expect([t("中文"), t("英文"), t("西班牙语")]).toEqual(["Chino", "Inglés", "Español"]);
   });
 
-  it("keeps Chinese and English output unchanged for text added for Spanish", () => {
+  it("keeps Chinese unchanged and also translates text added for Spanish into English", () => {
     setLanguage("zh");
     expect(t("已在“我的一天”中")).toBe("已在“我的一天”中");
     setLanguage("en");
-    expect(t("已在“我的一天”中")).toBe("已在“我的一天”中");
+    expect(t("已在“我的一天”中")).toBe("In My Day");
     expect(t("我的一天")).toBe("My Day");
     setLanguage("es");
     expect(t("已在“我的一天”中")).toBe("Ya está en Mi día");
@@ -67,6 +67,17 @@ describe("Spanish translations", () => {
     expect(t("Personal list")).toBe("Personal list");
     expect(systemTagName({ name: "健康", isDefault: true })).toBe("Salud");
     expect(systemTagName({ name: "健康" })).toBe("健康");
+  });
+
+  it("localizes task detail properties and life plan labels", () => {
+    setLanguage("en");
+    expect(t("子任务")).toBe("Subtasks");
+    expect(t("关联文件")).toBe("Linked files");
+    expect(t("创建于 ")).toBe("Created ");
+    expect(t("岁")).toBe("y.o.");
+    expect(message("目标年龄：{age} 岁", { age: 30 })).toBe("Target age: 30");
+    expect(t("添加截止时间")).toBe("Add due date");
+    expect(t("已取消重复，删除了 {count} 个未来任务")).toBe("Repeating stopped; {count} future tasks deleted");
   });
 
   it("writes counts naturally in confirmations", () => {

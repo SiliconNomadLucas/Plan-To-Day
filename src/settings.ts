@@ -5,7 +5,7 @@ import type { PlanKind } from "./models/Task";
 import type { DomainTag } from "./models/Tag";
 import { logger, LogLevel } from "./utils/logger";
 import type { SortConfig } from "./utils/sort";
-import { getLanguage, localizeDom, setLanguage, systemTagName, t, type TodoLanguage } from "./i18n";
+import { getLanguage, isEnglish, localizeDom, setLanguage, systemTagName, t, type TodoLanguage } from "./i18n";
 import { OnboardingModal } from "./ui/OnboardingModal";
 import { runAsyncAction } from "./utils/async-action";
 
@@ -250,7 +250,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
 
   private async clearTasks(): Promise<void> {
     const count = this.plugin.taskService.getStats().total;
-    const confirmed = await new ConfirmModal(this.app, "即将删除 " + count + " 个任务，此操作不可撤销。确认清空吗？").openAndConfirm();
+    const confirmed = await new ConfirmModal(this.app, isEnglish() ? "This will delete " + count + " tasks. This can't be undone. Clear all?" : "即将删除 " + count + " 个任务，此操作不可撤销。确认清空吗？").openAndConfirm();
     if (!confirmed) return;
     await this.plugin.taskService.clearAll();
     this.refreshSettings();
@@ -507,7 +507,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
         });
         const delBtn = actions.createEl("button", { text: t("删除"), cls: "todo-setting-tag-btn mod-warning" });
         delBtn.addEventListener("click", () => { runAsyncAction((async () => {
-          const confirmed = await new ConfirmModal(this.app, "确定删除标签「" + tag.name + "」吗？").openAndConfirm();
+          const confirmed = await new ConfirmModal(this.app, isEnglish() ? "Delete tag \"" + tag.name + "\"?" : "确定删除标签「" + tag.name + "」吗？").openAndConfirm();
           if (confirmed) {
             await this.plugin.tagService.delete(tag.id);
             this.refreshSettings();

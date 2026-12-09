@@ -996,7 +996,7 @@ export class TodoView extends ItemView {
       }
     }));
     menu.addItem((item) => item.setTitle(t("删除列表")).setIcon("trash").onClick(async () => {
-      const confirmed = await new ConfirmModal(this.app, "确定删除「" + list.name + "」吗？列表中的任务也会被删除。").openAndConfirm();
+      const confirmed = await new ConfirmModal(this.app, isEnglish() ? "Delete \"" + list.name + "\"? Tasks in this list will be deleted too." : "确定删除「" + list.name + "」吗？列表中的任务也会被删除。").openAndConfirm();
       if (confirmed) {
         await this.plugin.listService.delete(listId);
         this.plugin.settings.selectedListId = null;
@@ -1062,9 +1062,9 @@ export class TodoView extends ItemView {
           icon = "sun";
           if (this.myDayViewDate) {
             const parts = this.myDayViewDate.split("-");
-            title = isSpanish() ? t("我的一天") + " · " + (+parts[2]) + "/" + (+parts[1]) : "我的一天 · " + (+parts[1]) + "月" + (+parts[2]) + "日";
+            title = isEnglish() ? t("我的一天") + " · " + (+parts[1]) + "/" + (+parts[2]) : isSpanish() ? t("我的一天") + " · " + (+parts[2]) + "/" + (+parts[1]) : "我的一天 · " + (+parts[1]) + "月" + (+parts[2]) + "日";
           } else {
-            title = "我的一天";
+            title = t("我的一天");
           }
           break;
         case "all":
@@ -2061,9 +2061,9 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
       const pad = (n: number) => String(n).padStart(2, "0");
       const time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-      if (diff === 0) return (isSpanish() ? t("今天") + " " : "今天 ") + time;
-      if (diff === 1) return (isSpanish() ? t("明天") + " " : "明天 ") + time;
-      if (diff === -1) return (isSpanish() ? t("昨天") + " " : "昨天 ") + time;
+      if (diff === 0) return (isEnglish() ? "Today " : isSpanish() ? t("今天") + " " : "今天 ") + time;
+      if (diff === 1) return (isEnglish() ? "Tomorrow " : isSpanish() ? t("明天") + " " : "明天 ") + time;
+      if (diff === -1) return (isEnglish() ? "Yesterday " : isSpanish() ? t("昨天") + " " : "昨天 ") + time;
       if (isSpanish()) return d.getDate() + "/" + (d.getMonth() + 1) + " " + time;
       return (d.getMonth() + 1) + "/" + d.getDate() + " " + time;
     };
@@ -2091,7 +2091,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     if (parentOf) {
       const parentLabelMap: Record<string, string> = { life: "人生目标", year: "年度目标", quarter: "季度目标", month: "月度目标" };
       const parentLabel = parentLabelMap[parentOf.planKind ?? ""] ?? "上级目标";
-      metaRight.createSpan({ cls: "todo-task-tag-label", text: (isSpanish() ? t(parentLabel) + ": " : parentLabel + "：") + parentOf.title });
+      metaRight.createSpan({ cls: "todo-task-tag-label", text: (isSpanish() || isEnglish() ? t(parentLabel) + ": " : parentLabel + "：") + parentOf.title });
     }
     if (taskTags.length > 0) {
       taskTags.forEach((tag, i) => {
@@ -3265,7 +3265,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       MYDAY_GROUPS.forEach(({ key, label }) => {
         menu.addItem((item) =>
           item
-            .setTitle(isSpanish() ? message("移动至 {name}", { name: t(label) }) : `移动至 ${label}`)
+            .setTitle(isEnglish() ? `Move to ${t(label)}` : isSpanish() ? message("移动至 {name}", { name: t(label) }) : `移动至 ${label}`)
             .setChecked((task.myDayGroup || "allday") === key)
             .onClick(async () => {
               // Update dates based on group
@@ -3355,7 +3355,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
           .setTitle(t("删除整个系列"))
           .setIcon("trash")
           .onClick(async () => {
-            const confirmed = await new ConfirmModal(this.app, "将删除 " + uncompletedCount + " 个未完成实例，已完成的保留。确定继续？").openAndConfirm();
+            const confirmed = await new ConfirmModal(this.app, isEnglish() ? "This will delete " + uncompletedCount + " unfinished instances; completed ones are kept. Continue?" : "将删除 " + uncompletedCount + " 个未完成实例，已完成的保留。确定继续？").openAndConfirm();
             if (!confirmed) return;
             await this.plugin.taskService.deleteSeries(task.recurrenceGroupId!);
             this.closeDetailIfTarget(task.id);
@@ -3372,7 +3372,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
         .onClick(async () => {
           const childCount = this.plugin.taskService.countChildren(task.id);
           if (childCount > 0) {
-            const confirmed = await new ConfirmModal(this.app, "\u4efb\u52a1\u300c" + task.title + "\u300d\u6709 " + childCount + " \u4e2a\u5b50\u4efb\u52a1\uff0c\u5220\u9664\u540e\u5b50\u4efb\u52a1\u4e5f\u5c06\u88ab\u5220\u9664\u3002\u786e\u5b9a\u7ee7\u7eed\uff1f").openAndConfirm();
+            const confirmed = await new ConfirmModal(this.app, isEnglish() ? "Task \"" + task.title + "\" has " + childCount + " subtasks, which will be deleted too. Continue?" : "\u4efb\u52a1\u300c" + task.title + "\u300d\u6709 " + childCount + " \u4e2a\u5b50\u4efb\u52a1\uff0c\u5220\u9664\u540e\u5b50\u4efb\u52a1\u4e5f\u5c06\u88ab\u5220\u9664\u3002\u786e\u5b9a\u7ee7\u7eed\uff1f").openAndConfirm();
             if (!confirmed) return;
           }
           await this.plugin.taskService.delete(task.id);

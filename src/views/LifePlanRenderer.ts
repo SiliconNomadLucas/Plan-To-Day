@@ -1,7 +1,7 @@
 import { setIcon } from "obsidian";
 import type { Task } from "../models/Task";
 import type { DomainTag } from "../models/Tag";
-import { isSpanish, systemTagName, t } from "../i18n";
+import { isEnglish, isSpanish, systemTagName, t } from "../i18n";
 import { ageFromDueDate, currentAge } from "../utils/period";
 import { runAsyncAction } from "../utils/async-action";
 
@@ -57,7 +57,7 @@ export class LifePlanRenderer {
       const ageMain = ageColumn.createDiv({ cls: "todo-life-age-main" });
       ageMain.createSpan({ cls: "todo-life-age-num", text: String(age) });
       ageMain.createSpan({ cls: "todo-life-age-label", text: t("岁") });
-      ageColumn.createDiv({ cls: "todo-life-age-year", text: String(birthYear + age) + (isSpanish() ? "" : "\u5e74") });
+      ageColumn.createDiv({ cls: "todo-life-age-year", text: String(birthYear + age) + (isSpanish() || isEnglish() ? "" : "\u5e74") });
       const lineColumn = node.createDiv({ cls: "todo-life-line-col" });
       lineColumn.createDiv({ cls: "todo-life-dot" + (isCurrent ? " todo-life-dot-current" : "") });
       const content = node.createDiv({ cls: "todo-life-content-col" });

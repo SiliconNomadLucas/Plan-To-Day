@@ -1,7 +1,7 @@
 import { App, Modal, setIcon } from "obsidian";
 import { getLunarDisplayText, isLunarSpecialDay } from "../utils/lunar";
 import { ageFromDueDate, currentAge } from "../utils/period";
-import { formatSpanishDate, getLanguage, isSpanish, message, spanishWeekdays, t } from "../i18n";
+import { formatSpanishDate, getLanguage, isEnglish, isSpanish, message, spanishWeekdays, t } from "../i18n";
 
 export class DatePickerModal extends Modal {
   private currentDate: Date;
@@ -54,14 +54,14 @@ export class DatePickerModal extends Modal {
     nav.createEl("button", { cls: "todo-dp-nav-btn", text: "\u276e" }).addEventListener("click", () => {
       this.renderCalendar(month === 0 ? year - 1 : year, month === 0 ? 11 : month - 1);
     });
-    nav.createDiv({ cls: "todo-dp-nav-title", text: isSpanish() ? formatSpanishDate(new Date(year, month, 1), { month: "long", year: "numeric" }) : year + "年" + (month + 1) + "月" });
+    nav.createDiv({ cls: "todo-dp-nav-title", text: isSpanish() ? formatSpanishDate(new Date(year, month, 1), { month: "long", year: "numeric" }) : isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(year, month, 1)) : year + "年" + (month + 1) + "月" });
     nav.createEl("button", { cls: "todo-dp-nav-btn", text: "\u276f" }).addEventListener("click", () => {
       this.renderCalendar(month === 11 ? year + 1 : year, month === 11 ? 0 : month + 1);
     });
 
     // Weekday headers
     const wd = this.contentEl.createDiv({ cls: "todo-dp-weekdays" });
-    (isSpanish() ? spanishWeekdays(1, "narrow") : ["一","二","三","四","五","六","日"]).forEach((d) => wd.createDiv({ cls: "todo-dp-weekday", text: d }));
+    (isSpanish() ? spanishWeekdays(1, "narrow") : isEnglish() ? ["M","T","W","T","F","S","S"] : ["一","二","三","四","五","六","日"]).forEach((d) => wd.createDiv({ cls: "todo-dp-weekday", text: d }));
 
     // Day grid
     const grid = this.contentEl.createDiv({ cls: "todo-dp-grid" });
