@@ -47,6 +47,7 @@ export default class ObsidianTodoPlugin extends Plugin {
   showMobilePanel?: (panel: "nav" | "main" | "detail") => void;
   private recurrenceRefreshInFlight = false;
   private freshInstall = false;
+  private onboardingModal: OnboardingModal | null = null;
   private dataSyncCoordinator?: DataSyncCoordinator;
   /** Folder the services actually read and write; settings.todoFolder only mirrors it. */
   private dataFolder = "";
@@ -140,11 +141,9 @@ export default class ObsidianTodoPlugin extends Plugin {
       if (this.unloading) return;
       if (this.dataSyncCoordinator) this.addChild(this.dataSyncCoordinator);
       await this.openStartupViews();
-      if (this.shouldShowOnboarding()) {
-        this.openOnboarding();
-      } else {
-        void this.warnMissingDataFolder();
-      }
+      // The guide now opens with the main view instead of on install, so a missing
+      // data folder can be reported right away.
+      void this.warnMissingDataFolder();
     });
   }
 
@@ -510,18 +509,38 @@ export default class ObsidianTodoPlugin extends Plugin {
     }
   }
 
-  openOnboarding(): void {
-    new OnboardingModal(this.app, async () => {
-      this.settings.onboardingCompleted = true;
-      await this.saveSettings();
-    }).open();
+  /**
+   * Shows the quick guide the first time the main view opens. Called by the view
+   * itself instead of by onLayoutReady: the guide should accompany the interface it
+   * explains, not appear the moment the plugin is enabled.
+   */
+  maybeShowOnboarding(): void {
+    if (this.settings.onboardingCompleted || this.onboardingModal) return;
+    this.openOnboarding();
   }
 
-  private shouldShowOnboarding(): boolean {
-    if (!this.freshInstall || this.settings.onboardingCompleted) return false;
-    if (this.taskService.getAllIncludingDeleted().length > 0) return false;
-    if (this.listService.getActive().some((list) => !list.isDefault)) return false;
-    if (this.groupService.getAll().length > 0) return false;
-    return !this.tagService.getAll().some((tag) => !tag.isDefault);
+  openOnboarding(): void {
+    if (this.onboardingModal) return;
+    const modal = new OnboardingModal(
+      this.app,
+      {
+        getDataFolder: () => this.dataFolder,
+        getBirthday: () => this.settings.birthday,
+        getAutoOpenOnStartup: () => this.settings.autoOpenOnStartup,
+        saveBasics: async ({ birthday, autoOpenOnStartup }) => {
+          this.settings.birthday = birthday;
+          this.settings.autoOpenOnStartup = autoOpenOnStartup;
+          await this.saveSettings();
+        },
+        changeDataFolder: (folder) => this.changeDataFolder(folder),
+      },
+      async () => {
+        this.onboardingModal = null;
+        this.settings.onboardingCompleted = true;
+        await this.saveSettings();
+      },
+    );
+    this.onboardingModal = modal;
+    modal.open();
   }
 }

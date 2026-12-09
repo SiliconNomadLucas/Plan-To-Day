@@ -1,45 +1,50 @@
-import { App, Modal } from "obsidian";
-import { t } from "../i18n";
+import { App, Modal, Notice, Setting } from "obsidian";
+import type { TodoLanguage } from "../i18n";
+import { getLanguage, t } from "../i18n";
+import { getOnboardingContent } from "./onboarding-content";
+import { onboardingImage } from "./onboarding-images";
 
-const STEPS = [
-  {
-    title: "我的一天",
-    body: "把今天要做的任务安排在这里。你可以创建任务、分配时间段，并在完成后勾选。",
-  },
-  {
-    title: "逐层拆解计划",
-    body: "从人生方向到年度、月度和周目标逐层推进，让长期目标落到每周行动。",
-  },
-  {
-    title: "父子任务",
-    body: "周目标可以关联普通任务。完成全部子任务会自动完成父任务，父级标签也会同步到后代。",
-  },
-  {
-    title: "日程与重复任务",
-    body: "在日程中拖动任务调整时间；重复任务会生成后续实例，并保留已完成记录。",
-  },
-  {
-    title: "待办事项推荐",
-    body: "在“我的一天”中，根据未完成任务和本周目标生成待办建议。加入周目标建议后，会创建关联到周目标的普通日任务。",
-  },
-  {
-    title: "复盘与数据",
-    body: "用日、周、月、年复盘查看完成情况。任务数据保存在当前库中，并提供自动备份。",
-  },
-];
+/** Everything the guide needs from the plugin; kept small so tests can fake it. */
+export interface OnboardingHost {
+  getDataFolder(): string;
+  getBirthday(): string;
+  getAutoOpenOnStartup(): boolean;
+  /** Persists birthday/auto-open without touching the data folder. */
+  saveBasics(values: { birthday: string; autoOpenOnStartup: boolean }): Promise<void>;
+  /** Migrates the data folder; resolves `false` when the switch was rejected. */
+  changeDataFolder(folder: string): Promise<boolean>;
+}
 
+/**
+ * Multi-step quick guide shown the first time the user opens the main view.
+ * The last step collects the three basics new users usually get wrong: the data
+ * folder, the birthday used to lay out life goals, and auto-open on startup.
+ */
 export class OnboardingModal extends Modal {
   private stepIndex = 0;
   private completed = false;
-  private onFinish: () => void | Promise<void>;
+  private readonly language: TodoLanguage;
+  private readonly onFinish: () => void | Promise<void>;
+  private readonly host: OnboardingHost;
 
-  constructor(app: App, onFinish: () => void | Promise<void>) {
+  private folder = "";
+  private birthday = "";
+  private autoOpen = false;
+  private statusEl: HTMLElement | null = null;
+
+  constructor(app: App, host: OnboardingHost, onFinish: () => void | Promise<void>) {
     super(app);
+    this.host = host;
     this.onFinish = onFinish;
+    this.language = getLanguage();
   }
 
   onOpen(): void {
+    this.modalEl.addClass("todo-onboarding-modal");
     this.contentEl.addClass("todo-onboarding");
+    this.folder = this.host.getDataFolder();
+    this.birthday = this.host.getBirthday();
+    this.autoOpen = this.host.getAutoOpenOnStartup();
     this.renderStep();
   }
 
@@ -47,17 +52,86 @@ export class OnboardingModal extends Modal {
     this.finish();
   }
 
+  private get steps() {
+    return getOnboardingContent(this.language);
+  }
+
+  private get totalSteps(): number {
+    return this.steps.steps.length + 1;
+  }
+
   private renderStep(): void {
     this.contentEl.empty();
-    const step = STEPS[this.stepIndex];
+    this.contentEl.scrollTop = 0;
+    this.statusEl = null;
     this.contentEl.createDiv({ cls: "todo-onboarding-brand", text: t("欢迎使用 Plan to Day") });
-    this.contentEl.createDiv({ cls: "todo-onboarding-progress", text: `${t("步骤")} ${this.stepIndex + 1} / ${STEPS.length}` });
-    this.contentEl.createEl("h2", { cls: "todo-onboarding-title", text: t(step.title) });
-    this.contentEl.createDiv({ cls: "todo-onboarding-body", text: t(step.body) });
+    this.contentEl.createDiv({
+      cls: "todo-onboarding-progress",
+      text: `${t("步骤")} ${this.stepIndex + 1} / ${this.totalSteps}`,
+    });
 
+    if (this.stepIndex < this.steps.steps.length) {
+      this.renderTourStep();
+    } else {
+      this.renderBasicsStep();
+    }
+  }
+
+  private renderTourStep(): void {
+    const step = this.steps.steps[this.stepIndex];
+    if (step.image) {
+      this.contentEl.createEl("img", {
+        cls: "todo-onboarding-image",
+        attr: { src: onboardingImage(step.image, this.language), alt: step.title },
+      });
+    }
+    this.contentEl.createEl("h2", { cls: "todo-onboarding-title", text: step.title });
+    this.contentEl.createDiv({ cls: "todo-onboarding-body", text: step.body });
+    this.renderActions(false);
+  }
+
+  private renderBasicsStep(): void {
+    this.contentEl.createEl("h2", { cls: "todo-onboarding-title", text: this.steps.basicsTitle });
+    this.contentEl.createDiv({ cls: "todo-onboarding-body", text: this.steps.basicsBody });
+
+    new Setting(this.contentEl)
+      .setName(t("数据存储文件夹"))
+      .setDesc(this.steps.folderDescription)
+      .addText((text) => {
+        text.setValue(this.folder).onChange((value) => {
+          this.folder = value;
+        });
+      });
+
+    new Setting(this.contentEl)
+      .setName(t("生日"))
+      .setDesc(this.steps.birthdayDescription)
+      .addText((text) => {
+        text.inputEl.type = "date";
+        text.setValue(this.birthday).onChange((value) => {
+          this.birthday = value;
+        });
+      });
+
+    new Setting(this.contentEl)
+      .setName(t("启动时自动打开"))
+      .setDesc(this.steps.autoOpenDescription)
+      .addToggle((toggle) =>
+        toggle.setValue(this.autoOpen).onChange((value) => {
+          this.autoOpen = value;
+        }),
+      );
+
+    this.statusEl = this.contentEl.createDiv({ cls: "todo-onboarding-status" });
+    this.contentEl.createDiv({ cls: "todo-onboarding-hint", text: this.steps.settingsHint });
+    this.renderActions(true);
+  }
+
+  private renderActions(isLastStep: boolean): void {
     const actions = this.contentEl.createDiv({ cls: "todo-onboarding-actions" });
-    const skip = actions.createEl("button", { text: t("跳过引导"), cls: "todo-onboarding-skip" });
-    skip.addEventListener("click", () => this.close());
+    actions
+      .createEl("button", { text: t("跳过引导"), cls: "todo-onboarding-skip" })
+      .addEventListener("click", () => this.close());
 
     const navigation = actions.createDiv({ cls: "todo-onboarding-navigation" });
     if (this.stepIndex > 0) {
@@ -66,18 +140,37 @@ export class OnboardingModal extends Modal {
         this.renderStep();
       });
     }
-    const next = navigation.createEl("button", {
-      text: t(this.stepIndex === STEPS.length - 1 ? "完成引导" : "下一步"),
+
+    const primary = navigation.createEl("button", {
+      text: t(isLastStep ? "完成引导" : "下一步"),
       cls: "mod-cta",
     });
-    next.addEventListener("click", () => {
-      if (this.stepIndex === STEPS.length - 1) {
-        this.close();
-      } else {
-        this.stepIndex++;
-        this.renderStep();
-      }
-    });
+    primary.addEventListener("click", () => void this.goNext(isLastStep));
+  }
+
+  private async goNext(isLastStep: boolean): Promise<void> {
+    if (isLastStep) {
+      if (!(await this.saveBasics())) return;
+      this.close();
+      return;
+    }
+    this.stepIndex++;
+    this.renderStep();
+  }
+
+  private async saveBasics(): Promise<boolean> {
+    const folder = this.folder.trim();
+    if (!folder) {
+      new Notice(t("数据文件夹路径不能为空。"));
+      return false;
+    }
+    await this.host.saveBasics({ birthday: this.birthday, autoOpenOnStartup: this.autoOpen });
+    if (folder !== this.host.getDataFolder()) {
+      const changed = await this.host.changeDataFolder(folder);
+      if (!changed) return false;
+    }
+    if (this.statusEl) this.statusEl.setText(t("已保存"));
+    return true;
   }
 
   private finish(): void {

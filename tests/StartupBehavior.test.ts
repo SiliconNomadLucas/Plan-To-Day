@@ -59,3 +59,39 @@ describe("plugin startup behavior", () => {
     expect(activateView).toHaveBeenCalledOnce();
   });
 });
+
+describe("quick guide timing", () => {
+  it("opens the guide the first time the main view asks for it", async () => {
+    const { default: PluginClass } = await vi.importActual<{ default: typeof ObsidianTodoPlugin }>("../main.ts");
+    const plugin = new PluginClass({} as never, {} as never);
+    Reflect.set(plugin, "settings", { ...DEFAULT_SETTINGS, onboardingCompleted: false });
+    const openOnboarding = vi.spyOn(plugin, "openOnboarding").mockImplementation(() => undefined);
+
+    plugin.maybeShowOnboarding();
+
+    expect(openOnboarding).toHaveBeenCalledOnce();
+  });
+
+  it("stays quiet once the guide was completed", async () => {
+    const { default: PluginClass } = await vi.importActual<{ default: typeof ObsidianTodoPlugin }>("../main.ts");
+    const plugin = new PluginClass({} as never, {} as never);
+    Reflect.set(plugin, "settings", { ...DEFAULT_SETTINGS, onboardingCompleted: true });
+    const openOnboarding = vi.spyOn(plugin, "openOnboarding").mockImplementation(() => undefined);
+
+    plugin.maybeShowOnboarding();
+
+    expect(openOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("does not stack a second guide while one is already open", async () => {
+    const { default: PluginClass } = await vi.importActual<{ default: typeof ObsidianTodoPlugin }>("../main.ts");
+    const plugin = new PluginClass({} as never, {} as never);
+    Reflect.set(plugin, "settings", { ...DEFAULT_SETTINGS, onboardingCompleted: false });
+    Reflect.set(plugin, "onboardingModal", {});
+    const openOnboarding = vi.spyOn(plugin, "openOnboarding").mockImplementation(() => undefined);
+
+    plugin.maybeShowOnboarding();
+
+    expect(openOnboarding).not.toHaveBeenCalled();
+  });
+});

@@ -259,6 +259,7 @@ export class Plugin extends Component {
 }
 
 export class Modal {
+  modalEl = new TestElement();
   contentEl = new TestElement();
 
   constructor(_app: unknown) {}
@@ -331,4 +332,64 @@ export class Setting {
 
   setName(_name: string): this { return this; }
   setDesc(_description: string): this { return this; }
+
+  addText(callback: (component: TextComponent) => unknown): this {
+    const component = new TextComponent();
+    callback(component);
+    this.controlEl.prepend(component.inputEl);
+    return this;
+  }
+
+  addToggle(callback: (component: ToggleComponent) => unknown): this {
+    const component = new ToggleComponent();
+    callback(component);
+    this.controlEl.prepend(component.toggleEl);
+    return this;
+  }
+}
+
+export class TextComponent {
+  inputEl = new TestElement("input");
+  private changeHandler: ((value: string) => unknown) | null = null;
+
+  setValue(value: string): this {
+    this.inputEl.value = value;
+    return this;
+  }
+
+  setPlaceholder(_placeholder: string): this { return this; }
+
+  onChange(handler: (value: string) => unknown): this {
+    this.changeHandler = handler;
+    this.inputEl.addEventListener("change", () => handler(this.inputEl.value));
+    return this;
+  }
+
+  triggerChange(value: string): void {
+    this.inputEl.value = value;
+    this.changeHandler?.(value);
+  }
+}
+
+export class ToggleComponent {
+  toggleEl = new TestElement("input");
+  value = false;
+  private changeHandler: ((value: boolean) => unknown) | null = null;
+
+  setValue(value: boolean): this {
+    this.value = value;
+    this.toggleEl.value = String(value);
+    return this;
+  }
+
+  onChange(handler: (value: boolean) => unknown): this {
+    this.changeHandler = handler;
+    this.toggleEl.addEventListener("change", () => handler(this.toggleEl.value === "true"));
+    return this;
+  }
+
+  triggerChange(value: boolean): void {
+    this.setValue(value);
+    this.changeHandler?.(value);
+  }
 }

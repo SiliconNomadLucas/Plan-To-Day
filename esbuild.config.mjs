@@ -31,6 +31,9 @@ const context = await esbuild.context({
   logLevel: "info",
   sourcemap: prod ? false : "inline",
   treeShaking: true,
+  // Guide screenshots are imported from TS and inlined as data URLs, so the
+  // plugin keeps working offline and needs no extra asset files on deploy.
+  loader: { ".webp": "dataurl" },
   outfile: "main.js",
   minify: prod,
 });

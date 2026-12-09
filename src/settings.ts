@@ -18,7 +18,6 @@ import {
   t,
   type TodoLanguage,
 } from "./i18n";
-import { OnboardingModal } from "./ui/OnboardingModal";
 import { runAsyncAction } from "./utils/async-action";
 
 export interface ObsidianTodoSettings {
@@ -240,10 +239,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
   }
 
   private openOnboarding(): void {
-    new OnboardingModal(this.app, async () => {
-      this.plugin.settings.onboardingCompleted = true;
-      await this.plugin.saveSettings();
-    }).open();
+    this.plugin.openOnboarding();
   }
 
   private renderTagDefinition(setting: Setting, title: string, tags: DomainTag[], editable: boolean, desc: string): void {

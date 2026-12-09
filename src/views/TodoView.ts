@@ -266,6 +266,8 @@ export interface TodoPluginLike {
   activateList?: (listId: string) => Promise<void>;
   activatePlan?: (kind: PlanKind) => Promise<void>;
   showMobilePanel?: (panel: "nav" | "main" | "detail") => void;
+  /** Opens the quick guide once, the first time the main view is shown. */
+  maybeShowOnboarding?: () => void;
 }
 
 
@@ -739,6 +741,8 @@ export class TodoView extends ItemView {
     document.addEventListener("mouseup", this._onDragEnd);
     localizeDom(this.containerEl);
     this.externalRefreshReady = true;
+    // First time the main view is actually opened, walk the user through it.
+    this.plugin.maybeShowOnboarding?.();
   }
 
   private async openAIBar(): Promise<void> {

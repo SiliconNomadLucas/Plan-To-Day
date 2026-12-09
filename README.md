@@ -133,7 +133,7 @@ If the plugin was previously installed as `obsidian-todo`, disable the old plugi
 
 ## Getting started
 
-The first launch shows a short guide. After that, the plugin creates its data folder, by default `todo/` inside the vault. The folder can be changed in the settings, and the data is migrated immediately when it is.
+The first time you open the main view, a short illustrated guide walks through the app. After that, the plugin creates its data folder, by default `todo/` inside the vault. The folder can be changed in the settings, and the data is migrated immediately when it is.
 
 A typical setup looks like this:
 

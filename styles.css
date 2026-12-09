@@ -4464,11 +4464,15 @@
 
 .is-mobile .plan-to-day-nav-sidebar{display:none}
 
-.todo-onboarding{width:min(90vw,460px)}
+.todo-onboarding-modal{width:min(94vw,680px);max-width:min(94vw,680px)}
+.todo-onboarding{width:100%}
 .todo-onboarding-brand{font-size:var(--font-ui-small);color:var(--text-muted);margin-bottom:8px}
 .todo-onboarding-progress{font-size:var(--font-ui-smaller);color:var(--text-faint)}
+.todo-onboarding-image{display:block;width:100%;max-height:42vh;object-fit:contain;object-position:top;margin:12px 0 4px;border:1px solid var(--background-modifier-border);border-radius:8px;background:var(--background-primary)}
 .todo-onboarding-title{margin:8px 0 12px;font-size:var(--font-ui-large)}
 .todo-onboarding-body{color:var(--text-normal);line-height:1.6;min-height:72px}
+.todo-onboarding-status{min-height:1.2em;margin-top:8px;font-size:var(--font-ui-small);color:var(--text-success)}
+.todo-onboarding-hint{color:var(--text-faint);font-size:var(--font-ui-smaller);margin-top:4px}
 .todo-onboarding-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px}
 .todo-onboarding-navigation{display:flex;align-items:center;gap:8px}
 
