@@ -1,7 +1,7 @@
 import { App, Modal, setIcon } from "obsidian";
 import { getLunarDisplayText, isLunarSpecialDay } from "../utils/lunar";
 import { ageFromDueDate, currentAge } from "../utils/period";
-import { formatSpanishDate, getLanguage, isEnglish, isSpanish, message, spanishWeekdays, t } from "../i18n";
+import { formatMonthTitle, isChinese, message, t, weekdayLabels } from "../i18n";
 
 export class DatePickerModal extends Modal {
   private currentDate: Date;
@@ -54,14 +54,14 @@ export class DatePickerModal extends Modal {
     nav.createEl("button", { cls: "todo-dp-nav-btn", text: "\u276e" }).addEventListener("click", () => {
       this.renderCalendar(month === 0 ? year - 1 : year, month === 0 ? 11 : month - 1);
     });
-    nav.createDiv({ cls: "todo-dp-nav-title", text: isSpanish() ? formatSpanishDate(new Date(year, month, 1), { month: "long", year: "numeric" }) : isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(year, month, 1)) : year + "年" + (month + 1) + "月" });
+    nav.createDiv({ cls: "todo-dp-nav-title", text: formatMonthTitle(new Date(year, month, 1)) });
     nav.createEl("button", { cls: "todo-dp-nav-btn", text: "\u276f" }).addEventListener("click", () => {
       this.renderCalendar(month === 11 ? year + 1 : year, month === 11 ? 0 : month + 1);
     });
 
     // Weekday headers
     const wd = this.contentEl.createDiv({ cls: "todo-dp-weekdays" });
-    (isSpanish() ? spanishWeekdays(1, "narrow") : isEnglish() ? ["M","T","W","T","F","S","S"] : ["一","二","三","四","五","六","日"]).forEach((d) => wd.createDiv({ cls: "todo-dp-weekday", text: d }));
+    weekdayLabels(1, "narrow").forEach((d) => wd.createDiv({ cls: "todo-dp-weekday", text: d }));
 
     // Day grid
     const grid = this.contentEl.createDiv({ cls: "todo-dp-grid" });
@@ -249,7 +249,7 @@ export class RecurrencePickerModal extends Modal {
       { label: "每周", value: "weekly" },
       { label: "每月", value: "monthly" },
       { label: "每年", value: "yearly" },
-      ...(getLanguage() === "zh" ? [{ label: "每年（农历）", value: "lunar-yearly" }] : []),
+      ...(isChinese() ? [{ label: "每年（农历）", value: "lunar-yearly" }] : []),
     ];
 
     options.forEach((opt) => {
@@ -272,7 +272,7 @@ export class RecurrencePickerModal extends Modal {
     intervalRow.createSpan({ text: t("每 ") });
     const intervalInput = intervalRow.createEl("input", { cls: "todo-rec-interval-input", attr: { type: "number", min: "1", value: "1" } });
     const unitSelect = intervalRow.createEl("select");
-    [{ v: "day", l: "天" }, { v: "week", l: "周" }, { v: "month", l: "月" }, { v: "year", l: "年" }, ...(getLanguage() === "zh" ? [{ v: "lunar-monthly", l: "农历月" }, { v: "lunar-yearly", l: "农历年" }] : [])].forEach((u) => {
+    [{ v: "day", l: "天" }, { v: "week", l: "周" }, { v: "month", l: "月" }, { v: "year", l: "年" }, ...(isChinese() ? [{ v: "lunar-monthly", l: "农历月" }, { v: "lunar-yearly", l: "农历年" }] : [])].forEach((u) => {
       const opt = unitSelect.createEl("option", { value: u.v, text: t(u.l) });
       if (u.v === "day") opt.selected = true;
     });

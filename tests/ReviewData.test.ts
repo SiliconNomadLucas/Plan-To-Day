@@ -33,7 +33,7 @@ describe("review data utilities", () => {
       { date: "2020-12-31", count: 2, uncompleted: 1 },
       { date: "2021-01-01", count: 3, uncompleted: 0 },
       { date: "2021-01-04", count: 1, uncompleted: 2 },
-    ], false);
+    ]);
     expect(trend).toEqual([
       { label: "第53周", completed: 5, uncompleted: 1 },
       { label: "第1周", completed: 1, uncompleted: 2 },
@@ -44,7 +44,7 @@ describe("review data utilities", () => {
     const trend = buildMonthlyReviewTrend([
       { date: "2026-01-03", count: 2, uncompleted: 1 },
       { date: "2026-12-31", count: 4, uncompleted: 3 },
-    ], 2026, false);
+    ], 2026);
     expect(trend).toHaveLength(12);
     expect(trend[0]).toEqual({ label: "1月", completed: 2, uncompleted: 1 });
     expect(trend[11]).toEqual({ label: "12月", completed: 4, uncompleted: 3 });

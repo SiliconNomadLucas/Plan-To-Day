@@ -3,91 +3,215 @@ import { localizedPeriodLabel, localizedSubGroupLabel } from "../src/utils/plan-
 import { formatRecurrenceDisplay } from "../src/utils/recurrence";
 import { formatReviewTitle } from "../src/utils/review";
 import { buildMonthlyReviewTrend, buildWeeklyReviewTrend } from "../src/utils/review-data";
-import { formatSpanishTaskDate, message, setLanguage, systemTagName, t } from "../src/i18n";
+import {
+  formatMonthDay,
+  formatMonthTitle,
+  formatNumericDate,
+  formatTaskDate,
+  getLanguage,
+  getLocale,
+  isChinese,
+  isTodoLanguage,
+  languageLabel,
+  message,
+  pluralMessage,
+  setLanguage,
+  systemTagName,
+  t,
+  weekdayLabels,
+} from "../src/i18n";
 
-describe("Spanish translations", () => {
-  afterEach(() => setLanguage("zh"));
+afterEach(() => setLanguage("zh"));
 
-  it("names the three languages in the current interface language", () => {
-    setLanguage("zh");
-    expect([t("中文"), t("英文"), t("西班牙语")]).toEqual(["中文", "英文", "西班牙语"]);
+describe("language selection and fallbacks", () => {
+  it("supports six languages and rejects unknown values", () => {
+    for (const language of ["zh", "zh-TW", "en", "es", "ja", "fr"] as const) {
+      setLanguage(language);
+      expect(getLanguage()).toBe(language);
+    }
+    setLanguage("de" as never);
+    expect(getLanguage()).toBe("zh");
+    expect(isTodoLanguage("ja")).toBe(true);
+    expect(isTodoLanguage("de")).toBe(false);
+    expect(isTodoLanguage(undefined)).toBe(false);
+    expect(languageLabel("zh")).toBe("简体中文");
+    expect(languageLabel("zh-TW")).toBe("繁體中文");
+    expect(languageLabel("es")).toBe("Español");
+    expect(languageLabel("fr")).toBe("Français");
+    setLanguage("zh-TW");
+    expect(isChinese()).toBe(true);
+    setLanguage("ja");
+    expect(isChinese()).toBe(false);
+    expect(getLocale()).toBe("ja-JP");
+  });
+});
+
+describe("date formatting", () => {
+  it("formats task dates with a localized weekday", () => {
+    const iso = "2026-12-04T09:00:00";
+    expect(formatTaskDate(iso, true)).toBe("2026年12月4日星期五 09:00");
     setLanguage("en");
-    expect([t("中文"), t("英文"), t("西班牙语")]).toEqual(["Chinese", "English", "Spanish"]);
+    expect(formatTaskDate(iso, true)).toBe("Friday, December 4, 2026 09:00");
     setLanguage("es");
-    expect([t("中文"), t("英文"), t("西班牙语")]).toEqual(["Chino", "Inglés", "Español"]);
+    expect(formatTaskDate(iso, true)).toBe("viernes, 4 de diciembre de 2026 09:00");
+    setLanguage("ja");
+    expect(formatTaskDate(iso, true)).toBe("2026年12月4日金曜日 09:00");
+    setLanguage("fr");
+    expect(formatTaskDate(iso, true)).toBe("vendredi 4 décembre 2026 09:00");
+    expect(formatTaskDate("2026-12-04")).toBe("4 décembre 2026");
   });
 
-  it("keeps Chinese unchanged and also translates text added for Spanish into English", () => {
-    setLanguage("zh");
-    expect(t("已在“我的一天”中")).toBe("已在“我的一天”中");
+  it("formats month titles, month days and numeric dates", () => {
+    const december = new Date(2026, 11, 4);
+    expect(formatMonthTitle(december)).toBe("2026年12月");
+    expect(formatMonthDay(december)).toBe("12月4日");
     setLanguage("en");
-    expect(t("已在“我的一天”中")).toBe("In My Day");
-    expect(t("我的一天")).toBe("My Day");
+    expect(formatMonthTitle(december)).toBe("December 2026");
+    expect(formatMonthDay(december)).toBe("December 4");
+    expect(formatNumericDate(december)).toBe("12/4");
     setLanguage("es");
-    expect(t("已在“我的一天”中")).toBe("Ya está en Mi día");
+    expect(formatMonthTitle(december)).toBe("diciembre de 2026");
+    expect(formatMonthDay(december)).toBe("4 de diciembre");
+    expect(formatNumericDate(december)).toBe("4/12");
+    setLanguage("ja");
+    expect(formatMonthTitle(december)).toBe("2026年12月");
+    setLanguage("fr");
+    expect(formatMonthTitle(december)).toBe("décembre 2026");
+    expect(formatMonthDay(december)).toBe("4 décembre");
+  });
+
+  it("builds weekday headers for Monday-first calendars", () => {
+    expect(weekdayLabels(1, "narrow")).toEqual(["一", "二", "三", "四", "五", "六", "日"]);
+    setLanguage("en");
+    expect(weekdayLabels(1, "narrow")).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
+    setLanguage("es");
+    expect(weekdayLabels(1, "narrow")).toEqual(["L", "M", "X", "J", "V", "S", "D"]);
+    setLanguage("ja");
+    expect(weekdayLabels(1, "narrow")).toEqual(["月", "火", "水", "木", "金", "土", "日"]);
+    setLanguage("fr");
+    expect(weekdayLabels(1, "narrow")).toEqual(["L", "M", "M", "J", "V", "S", "D"]);
+  });
+});
+
+describe("translations", () => {
+  it("translates in every language", () => {
+    expect(t("任务")).toBe("任务");
+    setLanguage("zh-TW");
+    expect(t("回收站")).toBe("垃圾桶");
+    setLanguage("en");
+    expect(t("全部重置")).toBe("Reset Everything");
+    setLanguage("es");
     expect(t("我的一天")).toBe("Mi día");
+    setLanguage("ja");
+    expect(t("全部重置")).toBe("すべてリセット");
+    setLanguage("fr");
+    expect(t("全部重置")).toBe("Tout réinitialiser");
+    expect(t("My list")).toBe("My list");
+  });
+});
+
+describe("messages and plural forms", () => {
+  it("fills placeholders and keeps user content untouched", () => {
+    setLanguage("es");
+    expect(message("已保存重复任务，最近一次：{date}", { date: "2026-12-04" })).toBe(
+      "Tarea recurrente guardada. Próxima: 2026-12-04",
+    );
+    expect(
+      message("确定删除「{name}」吗？列表中的任务也会被删除。", { name: "今天 $& {name}" }),
+    ).toBe('¿Eliminar "今天 $& {name}"? También se eliminarán las tareas de esta lista.');
+    expect(t("创建于 ")).toBe("Creada el ");
   });
 
-  it("localizes task details and preserves local dates and times", () => {
+  it("selects singular and plural templates", () => {
     setLanguage("es");
-    expect(t("开始时间：") + formatSpanishTaskDate("2026-12-04T09:00:00", true))
-      .toBe("Inicio: viernes, 4 de diciembre de 2026 09:00");
-    expect(t("创建于 ") + formatSpanishTaskDate("2026-12-04")).toBe("Creada el 4 de diciembre de 2026");
-    expect(formatSpanishTaskDate("invalid")).toBe("");
+    expect(pluralMessage(1, "完成 1 个任务", "完成 {count} 个任务", { count: 1 })).toBe("Completada 1 tarea");
+    expect(pluralMessage(3, "完成 1 个任务", "完成 {count} 个任务", { count: 3 })).toBe("Completadas 3 tareas");
+    setLanguage("en");
+    expect(
+      pluralMessage(5, "将删除 1 个未完成实例，已完成的保留。确定继续？", "将删除 {count} 个未完成实例，已完成的保留。确定继续？", {
+        count: 5,
+      }),
+    ).toBe("Delete 5 unfinished instances? Completed ones are kept.");
+    setLanguage("ja");
+    expect(
+      pluralMessage(2, "将删除 1 个未完成实例，已完成的保留。确定继续？", "将删除 {count} 个未完成实例，已完成的保留。确定继续？", {
+        count: 2,
+      }),
+    ).toBe("未完了のインスタンスを2件削除します。完了済みは保持されます。続行しますか？");
+    setLanguage("fr");
+    expect(
+      pluralMessage(2, "将删除 1 个未完成实例，已完成的保留。确定继续？", "将删除 {count} 个未完成实例，已完成的保留。确定继续？", {
+        count: 2,
+      }),
+    ).toBe("2 instances non terminées seront supprimées, les instances terminées sont conservées. Continuer ?");
+    setLanguage("zh");
+    expect(
+      pluralMessage(1, "将删除 1 个未完成实例，已完成的保留。确定继续？", "将删除 {count} 个未完成实例，已完成的保留。确定继续？", {
+        count: 1,
+      }),
+    ).toBe("将删除 1 个未完成实例，已完成的保留。确定继续？");
+  });
+});
+
+describe("plans, reviews and recurrence labels", () => {
+  it("localizes period and sub-group labels", () => {
+    expect(localizedPeriodLabel("quarter", "2026-Q2")).toBe("2026 Q2 计划");
+    expect(localizedPeriodLabel("month", "2026-12")).toBe("2026年12月计划");
+    expect(localizedPeriodLabel("year", "2026")).toBe("2026年计划");
+    expect(localizedSubGroupLabel("week", "2026-W09")).toBe("W09 周计划");
+    setLanguage("en");
+    expect(localizedPeriodLabel("month", "2026-11")).toBe("November 2026 Month Plan");
+    expect(localizedSubGroupLabel("quarter", "2026-Q2")).toBe("Q2 Quarter Plan");
+    expect(localizedPeriodLabel("year", "2026")).toBe("2026 Year Plan");
+    setLanguage("es");
+    expect(localizedPeriodLabel("month", "2026-12")).toBe("Plan mensual de diciembre de 2026");
+    expect(localizedSubGroupLabel("week", "2026-W09")).toBe("Plan de la semana 09");
+    expect(localizedPeriodLabel("quarter", "2026-Q2")).toBe("Plan del trimestre 2 de 2026");
+    setLanguage("fr");
+    expect(localizedPeriodLabel("month", "2026-12")).toBe("Plan mensuel de décembre 2026");
+    setLanguage("ja");
+    expect(localizedSubGroupLabel("week", "2026-W09")).toBe("W09 週計画");
+    setLanguage("zh-TW");
+    expect(localizedSubGroupLabel("week", "2026-W09")).toBe("W09 週計畫");
   });
 
-  it("localizes plans, review periods and recurrence intervals", () => {
+  it("localizes review titles and trends", () => {
+    expect(formatReviewTitle({ year: 2021, month: 0, date: 1 }, "week")).toBe("2020年第53周 (12.28 - 1.3)");
+    setLanguage("en");
+    expect(formatReviewTitle({ year: 2021, month: 0, date: 1 }, "week")).toBe("2020 Week 53 (12/28 - 1/3)");
     setLanguage("es");
-    expect(localizedPeriodLabel("month", "2026-12", false)).toBe("Plan de diciembre de 2026");
-    expect(localizedSubGroupLabel("week", "2026-W09", false)).toBe("Plan de la semana 09");
-    expect(formatReviewTitle({ year: 2021, month: 0, date: 1 }, "week", false)).toBe("2020 Semana 53 (28/12 - 3/1)");
-    expect(buildWeeklyReviewTrend([{ date: "2026-03-02", count: 1, uncompleted: 0 }], false)[0].label).toBe("Semana 10");
-    expect(buildMonthlyReviewTrend([], 2026, false)[0].label).toMatch(/^ene/);
+    expect(formatReviewTitle({ year: 2021, month: 0, date: 1 }, "week")).toBe("2020 Semana 53 (28/12 - 3/1)");
+    setLanguage("zh");
+    expect(formatReviewTitle({ year: 2026, month: 11, date: 4 }, "month")).toBe("2026年12月");
+    expect(formatReviewTitle({ year: 2026, month: 11, date: 4 }, "day")).toBe("2026年12月4日星期五");
+    expect(buildWeeklyReviewTrend([{ date: "2026-03-02", count: 1, uncompleted: 0 }])[0].label).toBe("第10周");
+    expect(buildMonthlyReviewTrend([], 2026)[0].label).toBe("1月");
+    setLanguage("es");
+    expect(buildWeeklyReviewTrend([{ date: "2026-03-02", count: 1, uncompleted: 0 }])[0].label).toBe("Semana 10");
+    expect(buildMonthlyReviewTrend([], 2026)[0].label).toMatch(/^ene/);
+  });
+
+  it("localizes recurrence descriptions", () => {
+    expect(formatRecurrenceDisplay("weekly")).toBe("每周");
+    expect(formatRecurrenceDisplay("custom:3:month")).toBe("每3月");
+    setLanguage("es");
     expect(formatRecurrenceDisplay("weekly")).toBe("Cada semana");
-    expect(formatRecurrenceDisplay("custom:1:week")).toBe("Cada semana");
     expect(formatRecurrenceDisplay("custom:3:month")).toBe("Cada 3 meses");
+    setLanguage("en");
+    expect(formatRecurrenceDisplay("custom:2:day")).toBe("Every 2 days");
   });
+});
 
-  it("uses distinct labels for time of day and for tomorrow", () => {
+describe("system strings", () => {
+  it("localizes default tags and surrounding text", () => {
     setLanguage("es");
-    expect(t("明天")).toBe("Mañana");
-    expect(t("早上")).toBe("Por la mañana");
-    expect(t("下午")).toBe("Por la tarde");
-    expect(t("晚上")).toBe("Por la noche");
-  });
-
-  it("keeps interpolated names intact even when they contain placeholders", () => {
-    setLanguage("es");
-    expect(message("添加任务到「{name}」...", { name: "今天 $& {name}" }))
-      .toBe("Agregar tarea a \"今天 $& {name}\"...");
-  });
-
-  it("translates system tags but keeps user-defined text", () => {
-    setLanguage("es");
-    expect(t("Personal list")).toBe("Personal list");
     expect(systemTagName({ name: "健康", isDefault: true })).toBe("Salud");
-    expect(systemTagName({ name: "健康" })).toBe("健康");
-  });
-
-  it("localizes task detail properties and life plan labels", () => {
+    expect(systemTagName({ name: "健康", isDefault: false })).toBe("健康");
     setLanguage("en");
     expect(t("子任务")).toBe("Subtasks");
-    expect(t("关联文件")).toBe("Linked files");
     expect(t("创建于 ")).toBe("Created ");
     expect(t("岁")).toBe("y.o.");
     expect(message("目标年龄：{age} 岁", { age: 30 })).toBe("Target age: 30");
-    expect(t("添加截止时间")).toBe("Add due date");
     expect(t("已取消重复，删除了 {count} 个未来任务")).toBe("Repeating stopped; {count} future tasks deleted");
-  });
-
-  it("writes counts naturally in confirmations", () => {
-    setLanguage("es");
-    expect(t("即将删除 5 个任务，此操作不可撤销。确认清空吗？"))
-      .toBe("Se eliminarán 5 tareas. Esta acción no se puede deshacer. ¿Eliminar todas las tareas?");
-    expect(t("即将删除 1 个任务，此操作不可撤销。确认清空吗？"))
-      .toBe("Se eliminará 1 tarea. Esta acción no se puede deshacer. ¿Eliminar todas las tareas?");
-    expect(t("任务『Entrega $5』有 12 个子任务，删除后子任务也将被删除。确定继续？"))
-      .toBe('La tarea "Entrega $5" tiene 12 subtareas, que también se eliminarán. ¿Continuar?');
-    expect(t("确定删除列表「Sprint 2」？")).toBe('¿Eliminar la lista "Sprint 2"?');
   });
 });

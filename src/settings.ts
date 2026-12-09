@@ -5,7 +5,19 @@ import type { PlanKind } from "./models/Task";
 import type { DomainTag } from "./models/Tag";
 import { logger, LogLevel } from "./utils/logger";
 import type { SortConfig } from "./utils/sort";
-import { getLanguage, isEnglish, localizeDom, setLanguage, systemTagName, t, type TodoLanguage } from "./i18n";
+import {
+  isChinese,
+  isTodoLanguage,
+  languageLabel,
+  localizeDom,
+  message,
+  pluralMessage,
+  setLanguage,
+  SUPPORTED_LANGUAGES,
+  systemTagName,
+  t,
+  type TodoLanguage,
+} from "./i18n";
 import { OnboardingModal } from "./ui/OnboardingModal";
 import { runAsyncAction } from "./utils/async-action";
 
@@ -109,8 +121,8 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
       },
       {
         type: "group", heading: t("显示设置"), items: [
-          { name: t("语言"), desc: t("选择插件界面语言"), control: { type: "dropdown", key: "language", options: { zh: t("中文"), en: t("英文"), es: t("西班牙语") } } },
-          { name: t("显示农历"), desc: t("在日历、日程视图和日期选择器中显示农历日期、节日和节气"), visible: () => getLanguage() === "zh", control: { type: "toggle", key: "showLunarCalendar" } },
+          { name: t("语言"), desc: t("选择插件界面语言"), control: { type: "dropdown", key: "language", options: this.languageOptions() } },
+          { name: t("显示农历"), desc: t("在日历、日程视图和日期选择器中显示农历日期、节日和节气"), visible: () => isChinese(), control: { type: "toggle", key: "showLunarCalendar" } },
           { name: t("在日视图显示每日重复任务"), desc: t("控制每日重复任务是否出现在日视图的日程中"), control: { type: "toggle", key: "showDailyRecurringInDaySchedule" } },
           { name: t("在周视图显示每日重复任务"), desc: t("控制每日重复任务是否出现在周视图的日程中"), control: { type: "toggle", key: "showDailyRecurringInWeekSchedule" } },
           { name: t("在月视图显示每日重复任务"), desc: t("控制每日重复任务是否出现在月视图的日程中"), control: { type: "toggle", key: "showDailyRecurringInMonthSchedule" } },
@@ -145,6 +157,10 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
     ];
   }
 
+  private languageOptions(): Record<string, string> {
+    return Object.fromEntries(SUPPORTED_LANGUAGES.map((language) => [language, languageLabel(language)]));
+  }
+
   getControlValue(key: string): unknown {
     const settings = this.plugin.settings;
     switch (key) {
@@ -164,7 +180,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
   async setControlValue(key: string, value: unknown): Promise<void> {
     const settings = this.plugin.settings;
     if (key === "language") {
-      if (value !== "zh" && value !== "en" && value !== "es") return;
+      if (!isTodoLanguage(value)) return;
       await this.changeLanguage(value);
       return;
     }
@@ -250,7 +266,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
 
   private async clearTasks(): Promise<void> {
     const count = this.plugin.taskService.getStats().total;
-    const confirmed = await new ConfirmModal(this.app, isEnglish() ? "This will delete " + count + " tasks. This can't be undone. Clear all?" : "即将删除 " + count + " 个任务，此操作不可撤销。确认清空吗？").openAndConfirm();
+    const confirmed = await new ConfirmModal(this.app, pluralMessage(count, "删除 1 个任务，此操作不可撤销。确认清空吗？", "删除 {count} 个任务，此操作不可撤销。确认清空吗？", { count })).openAndConfirm();
     if (!confirmed) return;
     await this.plugin.taskService.clearAll();
     this.refreshSettings();
@@ -329,16 +345,16 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
       new Setting(group)
         .setName(t("语言"))
         .setDesc(t("选择插件界面语言"))
-        .addDropdown((dropdown) => dropdown
-          .addOption("zh", t("中文"))
-          .addOption("en", t("英文"))
-          .addOption("es", t("西班牙语"))
-          .setValue(this.plugin.settings.language)
-          .onChange(async (value) => {
-            if (value === "zh" || value === "en" || value === "es") await this.changeLanguage(value);
-          }));
+        .addDropdown((dropdown) => {
+          for (const language of SUPPORTED_LANGUAGES) dropdown.addOption(language, languageLabel(language));
+          dropdown
+            .setValue(this.plugin.settings.language)
+            .onChange(async (value) => {
+              if (isTodoLanguage(value)) await this.changeLanguage(value);
+            });
+        });
 
-      if (getLanguage() === "zh") {
+      if (isChinese()) {
         new Setting(group)
           .setName(t("显示农历"))
           .setDesc(t("在日历、日程视图和日期选择器中显示农历日期、节日和节气"))
@@ -507,7 +523,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
         });
         const delBtn = actions.createEl("button", { text: t("删除"), cls: "todo-setting-tag-btn mod-warning" });
         delBtn.addEventListener("click", () => { runAsyncAction((async () => {
-          const confirmed = await new ConfirmModal(this.app, isEnglish() ? "Delete tag \"" + tag.name + "\"?" : "确定删除标签「" + tag.name + "」吗？").openAndConfirm();
+          const confirmed = await new ConfirmModal(this.app, message("确定删除标签「{name}」吗？", { name: tag.name })).openAndConfirm();
           if (confirmed) {
             await this.plugin.tagService.delete(tag.id);
             this.refreshSettings();

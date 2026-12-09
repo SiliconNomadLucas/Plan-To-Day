@@ -1,4 +1,4 @@
-import { formatSpanishDate, isSpanish, message } from "../i18n";
+import { formatDate, formatMonthLong, formatNumericDate, isChinese, message } from "../i18n";
 import { getISOWeekNumber, getISOWeekRange, getISOWeekYear } from "./period";
 
 export type ReviewMode = "day" | "week" | "month" | "year";
@@ -53,8 +53,8 @@ export function getReviewRange(state: ReviewDateState, mode: ReviewMode): Review
   }
   if (mode === "month") {
     return {
-      start: formatDate(new Date(state.year, state.month, 1)),
-      end: formatDate(new Date(state.year, state.month + 1, 0)),
+      start: isoDate(new Date(state.year, state.month, 1)),
+      end: isoDate(new Date(state.year, state.month + 1, 0)),
     };
   }
   if (mode === "year") {
@@ -65,64 +65,37 @@ export function getReviewRange(state: ReviewDateState, mode: ReviewMode): Review
   const week = getISOWeekNumber(selected);
   const range = getISOWeekRange(weekYear, week);
   return {
-    start: formatDate(range.start),
-    end: formatDate(range.end),
+    start: isoDate(range.start),
+    end: isoDate(range.end),
     weekYear,
     week,
   };
 }
 
-export function formatReviewTitle(state: ReviewDateState, mode: ReviewMode, english: boolean): string {
-  if (isSpanish()) return formatSpanishReviewTitle(state, mode);
+export function formatReviewTitle(state: ReviewDateState, mode: ReviewMode): string {
   const selected = new Date(state.year, state.month, state.date);
   if (mode === "day") {
-    if (english) {
-      return new Intl.DateTimeFormat("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        weekday: "long",
-      }).format(selected);
-    }
-    const dayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-    return `${state.month + 1}月${state.date}日 ${dayNames[selected.getDay()]}`;
+    return formatDate(selected, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   }
   if (mode === "week") {
     const range = getReviewRange(state, mode);
-    const weekYear = range.weekYear!;
-    const week = range.week!;
     const start = new Date(`${range.start}T00:00:00`);
     const end = new Date(`${range.end}T00:00:00`);
-    const englishSpan = `${start.getMonth() + 1}/${start.getDate()} - ${end.getMonth() + 1}/${end.getDate()}`;
-    const chineseSpan = `${start.getMonth() + 1}.${start.getDate()} - ${end.getMonth() + 1}.${end.getDate()}`;
-    return english ? `${weekYear} Week ${week} (${englishSpan})` : `${weekYear}年第${week}周 (${chineseSpan})`;
+    const formatSpanDate = (date: Date): string =>
+      isChinese() ? `${date.getMonth() + 1}.${date.getDate()}` : formatNumericDate(date);
+    const span = `${formatSpanDate(start)} - ${formatSpanDate(end)}`;
+    return message("{year}年第{week}周 ({range})", { year: range.weekYear!, week: range.week!, range: span });
   }
   if (mode === "month") {
-    return english
-      ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(state.year, state.month, 1))
-      : `${state.year}年 ${state.month + 1}月`;
+    return message("{year}年{month}月", {
+      year: state.year,
+      month: state.month + 1,
+      monthName: formatMonthLong(new Date(state.year, state.month, 1)),
+    });
   }
-  return english ? String(state.year) : `${state.year}年`;
+  return message("{year}年", { year: state.year });
 }
 
-function formatDate(date: Date): string {
+function isoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function formatSpanishReviewTitle(state: ReviewDateState, mode: ReviewMode): string {
-  const selected = new Date(state.year, state.month, state.date);
-  if (mode === "day") {
-    return formatSpanishDate(selected, { weekday: "long", day: "numeric", month: "short", year: "numeric" });
-  }
-  if (mode === "week") {
-    const range = getReviewRange(state, mode);
-    const start = new Date(`${range.start}T00:00:00`);
-    const end = new Date(`${range.end}T00:00:00`);
-    const span = `${start.getDate()}/${start.getMonth() + 1} - ${end.getDate()}/${end.getMonth() + 1}`;
-    return `${range.weekYear!} ${message("第{week}周", { week: range.week! })} (${span})`;
-  }
-  if (mode === "month") {
-    return formatSpanishDate(new Date(state.year, state.month, 1), { month: "long", year: "numeric" });
-  }
-  return String(state.year);
 }

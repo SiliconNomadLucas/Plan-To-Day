@@ -126,7 +126,20 @@ import { sortTasks, getMyDayGroupFromTime } from "../utils/sort";
 import type { SortConfig, SortField, SortDirection } from "../utils/sort";
 import { IconPickerModal } from "../ui/IconPickerModal";
 import { CreateListModal } from "../ui/CreateListModal";
-import { formatSpanishDate, isEnglish, isSpanish, localizeDom, message, spanishWeekdays, systemTagName, t } from "../i18n";
+import {
+  formatMonthDay,
+  formatMonthTitle,
+  formatNumericDate,
+  formatTime,
+  getLocale,
+  isChinese,
+  localizeDom,
+  message,
+  pluralMessage,
+  systemTagName,
+  t,
+  weekdayLabels,
+} from "../i18n";
 import { LocalAIProvider, AIRecommendation, isSimilar, validateRecommendation } from "../services/AIRecommendationService";
 import { isAllDayTask as isAllDayTaskRule, isVisibleInSchedule as isVisibleInScheduleRule, layoutOverlappingTasks } from "../utils/schedule";
 import { localizedPeriodLabel as getLocalizedPeriodLabel, localizedSubGroupLabel as getLocalizedSubGroupLabel } from "../utils/plan-labels";
@@ -996,7 +1009,7 @@ export class TodoView extends ItemView {
       }
     }));
     menu.addItem((item) => item.setTitle(t("删除列表")).setIcon("trash").onClick(async () => {
-      const confirmed = await new ConfirmModal(this.app, isEnglish() ? "Delete \"" + list.name + "\"? Tasks in this list will be deleted too." : "确定删除「" + list.name + "」吗？列表中的任务也会被删除。").openAndConfirm();
+      const confirmed = await new ConfirmModal(this.app, message("确定删除「{name}」吗？列表中的任务也会被删除。", { name: list.name })).openAndConfirm();
       if (confirmed) {
         await this.plugin.listService.delete(listId);
         this.plugin.settings.selectedListId = null;
@@ -1062,7 +1075,7 @@ export class TodoView extends ItemView {
           icon = "sun";
           if (this.myDayViewDate) {
             const parts = this.myDayViewDate.split("-");
-            title = isEnglish() ? t("我的一天") + " · " + (+parts[1]) + "/" + (+parts[2]) : isSpanish() ? t("我的一天") + " · " + (+parts[2]) + "/" + (+parts[1]) : "我的一天 · " + (+parts[1]) + "月" + (+parts[2]) + "日";
+            title = t("我的一天") + " · " + formatMonthDay(new Date(+parts[0], +parts[1] - 1, +parts[2]));
           } else {
             title = t("我的一天");
           }
@@ -1837,7 +1850,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       const group = this.taskListEl.createDiv({ cls: "todo-completed-group" });
       const header = group.createDiv({ cls: "todo-completed-header" });
       header.createSpan({ cls: "todo-completed-arrow", text: "▼" });
-      header.createSpan({ cls: "todo-completed-label", text: `${isSpanish() ? t("已完成") : "已完成"} ${completed.length}` });
+      header.createSpan({ cls: "todo-completed-label", text: `${t("已完成")} ${completed.length}` });
 
       const list = group.createDiv({ cls: "todo-completed-list" });
       completed.forEach((task) => this.renderTaskRow(list, task, currentView));
@@ -1921,12 +1934,10 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     const updateMyDayTitle = () => {
       const d = this.myDayViewDate || localTodayStr();
       const parts = d.split("-");
-      const dowNames = ["\u5468\u65e5", "\u5468\u4e00", "\u5468\u4e8c", "\u5468\u4e09", "\u5468\u56db", "\u5468\u4e94", "\u5468\u516d"];
       const dt = new Date(+parts[0], +parts[1] - 1, +parts[2]);
       const isToday = d === localTodayStr();
-      dateLabel.textContent = isSpanish()
-        ? formatSpanishDate(dt, { day: "numeric", month: "numeric", weekday: "long" }) + (isToday ? " (" + t("今天") + ")" : "")
-        : (+parts[1]) + "\u6708" + (+parts[2]) + "\u65e5 " + dowNames[dt.getDay()] + (isToday ? " (\u4eca\u5929)" : "");
+      const weekday = weekdayLabels(0, isChinese() ? "short" : "long")[dt.getDay()];
+      dateLabel.textContent = formatMonthDay(dt) + " " + weekday + (isToday ? " (" + t("今天") + ")" : "");
     };
     updateMyDayTitle();
 
@@ -2053,19 +2064,17 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     }
     // Date formatting helper
     const formatShortDate = (iso: string): string => {
-      const d = new Date(isSpanish() && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T00:00:00" : iso);
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T00:00:00" : iso);
       if (isNaN(d.getTime())) return "";
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
       const diff = Math.round((target.getTime() - today.getTime()) / 86400000);
-      const pad = (n: number) => String(n).padStart(2, "0");
-      const time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-      if (diff === 0) return (isEnglish() ? "Today " : isSpanish() ? t("今天") + " " : "今天 ") + time;
-      if (diff === 1) return (isEnglish() ? "Tomorrow " : isSpanish() ? t("明天") + " " : "明天 ") + time;
-      if (diff === -1) return (isEnglish() ? "Yesterday " : isSpanish() ? t("昨天") + " " : "昨天 ") + time;
-      if (isSpanish()) return d.getDate() + "/" + (d.getMonth() + 1) + " " + time;
-      return (d.getMonth() + 1) + "/" + d.getDate() + " " + time;
+      const time = formatTime(d);
+      if (diff === 0) return t("今天") + " " + time;
+      if (diff === 1) return t("明天") + " " + time;
+      if (diff === -1) return t("昨天") + " " + time;
+      return formatNumericDate(d) + " " + time;
     };
     // Build time range string
     const startStr = task.startDate ? formatShortDate(task.startDate) : "";
@@ -2091,7 +2100,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     if (parentOf) {
       const parentLabelMap: Record<string, string> = { life: "人生目标", year: "年度目标", quarter: "季度目标", month: "月度目标" };
       const parentLabel = parentLabelMap[parentOf.planKind ?? ""] ?? "上级目标";
-      metaRight.createSpan({ cls: "todo-task-tag-label", text: (isSpanish() || isEnglish() ? t(parentLabel) + ": " : parentLabel + "：") + parentOf.title });
+      metaRight.createSpan({ cls: "todo-task-tag-label", text: t(parentLabel) + t("：") + parentOf.title });
     }
     if (taskTags.length > 0) {
       taskTags.forEach((tag, i) => {
@@ -2487,7 +2496,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
         return;
       }
       const date = extractLocalDate(task.startDate ?? "") || extractLocalDate(task.dueDate ?? "");
-      new Notice(isEnglish() ? "Recurrence saved. Next occurrence: " + date : "已保存重复任务，最近一次：" + date);
+      new Notice(message("已保存重复任务，最近一次：{date}", { date }));
     };
     window.setTimeout(tryReveal, 60);
   }
@@ -2519,26 +2528,26 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
 
   private localizedPeriodLabel(kind: PlanKind, key: string): string {
-    return getLocalizedPeriodLabel(kind, key, isEnglish());
+    return getLocalizedPeriodLabel(kind, key);
   }
 
   private localizedSubGroupLabel(kind: PlanKind, key: string): string {
-    return getLocalizedSubGroupLabel(kind, key, isEnglish());
+    return getLocalizedSubGroupLabel(kind, key);
   }
 
   private getScheduleTitle(): string {
-    const dowNames = isEnglish() ? ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] : isSpanish() ? spanishWeekdays(0, "long") : ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    const dowNames = weekdayLabels(0, "long");
     switch (this.scheduleMode) {
       case "month":
-        return isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(this.scheduleYear, this.scheduleMonth, 1)) : isSpanish() ? formatSpanishDate(new Date(this.scheduleYear, this.scheduleMonth, 1), { month: "long", year: "numeric" }) : this.scheduleYear + "年" + (this.scheduleMonth + 1) + "月";
+        return formatMonthTitle(new Date(this.scheduleYear, this.scheduleMonth, 1));
       case "day": {
         const d = new Date(this.scheduleYear, this.scheduleMonth, this.scheduleDate);
-        return isEnglish() ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(d) + "|" + dowNames[d.getDay()] : isSpanish() ? formatSpanishDate(d, { month: "short", day: "numeric" }) + "|" + dowNames[d.getDay()] : (this.scheduleMonth + 1) + "月" + this.scheduleDate + "日" + "|" + dowNames[d.getDay()];
+        return formatMonthDay(d) + "|" + dowNames[d.getDay()];
       }
       case "week": {
         const d = new Date(this.scheduleYear, this.scheduleMonth, this.scheduleDate);
         const wn = getISOWeekNumber(d);
-        return isEnglish() ? this.scheduleYear + "|Week " + wn : isSpanish() ? this.scheduleYear + "|" + message("第{week}周", { week: wn }) : this.scheduleYear + "年" + "|" + "第" + wn + "周";
+        return message("{year}年", { year: this.scheduleYear }) + "|" + message("第{week}周", { week: wn });
       }
     }
   }
@@ -2551,7 +2560,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       el.createDiv({ cls: "todo-schedule-title-line1", text: parts[0] });
       el.createDiv({ cls: "todo-schedule-title-line2", text: parts[1] });
     } else {
-      el.textContent = parts.join(isSpanish() ? " · " : "");
+      el.textContent = parts.join(isChinese() ? "" : " · ");
     }
     localizeDom(this.taskListEl);
     localizeDom(el);
@@ -2610,7 +2619,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     let items: ScheduleSidebarItem[] = [];
 
     if (mode === "day") {
-      title = isEnglish() ? "Tasks for " + title : message("{title} 待办", { title });
+      title = message("{title} 待办", { title });
       items = allTasks
         .filter((task) => this.getTaskMyDayDate(task) === dateStr)
         .sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted) || a.title.localeCompare(b.title))
@@ -2624,7 +2633,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     } else {
       const kind: PlanKind = mode === "week" ? "week" : "month";
       const periodKey = getPeriodKeyForDate(selectedDate, kind);
-      title = isEnglish() ? (kind === "week" ? "Weekly goals" : "Monthly goals") : t(kind === "week" ? "本周目标" : "本月目标");
+      title = t(kind === "week" ? "本周目标" : "本月目标");
       items = allTasks
         .filter((task) => task.planKind === kind && task.planPeriodKey === periodKey)
         .sort((a, b) => Number(a.isCompleted) - Number(b.isCompleted) || a.title.localeCompare(b.title))
@@ -2718,7 +2727,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const meta = info.createDiv({ cls: "todo-trash-item-meta" });
       if (task.deletedAt) {
         const deleteDate = new Date(task.deletedAt);
-        meta.createSpan({ text: t("删除于") + " " + deleteDate.toLocaleString(isEnglish() ? "en-US" : isSpanish() ? "es" : "zh-CN") });
+        meta.createSpan({ text: t("删除于") + " " + deleteDate.toLocaleString(getLocale()) });
       }
 
       const actions = row.createDiv({ cls: "todo-trash-item-actions" });
@@ -3265,7 +3274,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       MYDAY_GROUPS.forEach(({ key, label }) => {
         menu.addItem((item) =>
           item
-            .setTitle(isEnglish() ? `Move to ${t(label)}` : isSpanish() ? message("移动至 {name}", { name: t(label) }) : `移动至 ${label}`)
+            .setTitle(message("移动至 {name}", { name: t(label) }))
             .setChecked((task.myDayGroup || "allday") === key)
             .onClick(async () => {
               // Update dates based on group
@@ -3355,7 +3364,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
           .setTitle(t("删除整个系列"))
           .setIcon("trash")
           .onClick(async () => {
-            const confirmed = await new ConfirmModal(this.app, isEnglish() ? "This will delete " + uncompletedCount + " unfinished instances; completed ones are kept. Continue?" : "将删除 " + uncompletedCount + " 个未完成实例，已完成的保留。确定继续？").openAndConfirm();
+            const confirmed = await new ConfirmModal(this.app, pluralMessage(uncompletedCount, "将删除 1 个未完成实例，已完成的保留。确定继续？", "将删除 {count} 个未完成实例，已完成的保留。确定继续？", { count: uncompletedCount })).openAndConfirm();
             if (!confirmed) return;
             await this.plugin.taskService.deleteSeries(task.recurrenceGroupId!);
             this.closeDetailIfTarget(task.id);
@@ -3372,7 +3381,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
         .onClick(async () => {
           const childCount = this.plugin.taskService.countChildren(task.id);
           if (childCount > 0) {
-            const confirmed = await new ConfirmModal(this.app, isEnglish() ? "Task \"" + task.title + "\" has " + childCount + " subtasks, which will be deleted too. Continue?" : "\u4efb\u52a1\u300c" + task.title + "\u300d\u6709 " + childCount + " \u4e2a\u5b50\u4efb\u52a1\uff0c\u5220\u9664\u540e\u5b50\u4efb\u52a1\u4e5f\u5c06\u88ab\u5220\u9664\u3002\u786e\u5b9a\u7ee7\u7eed\uff1f").openAndConfirm();
+            const confirmed = await new ConfirmModal(this.app, pluralMessage(childCount, "任务「{title}」有 1 个子任务，删除后子任务也将被删除。确定继续？", "任务「{title}」有 {count} 个子任务，删除后子任务也将被删除。确定继续？", { title: task.title, count: childCount })).openAndConfirm();
             if (!confirmed) return;
           }
           await this.plugin.taskService.delete(task.id);
@@ -3716,7 +3725,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
   }
 
   private getReviewTitle(): string {
-    return formatReviewTitle(this.reviewState(), this.reviewMode, isEnglish());
+    return formatReviewTitle(this.reviewState(), this.reviewMode);
   }
 
   private reviewDateToStr(): string {

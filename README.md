@@ -29,7 +29,7 @@ If you previously installed the plugin as `obsidian-todo`, disable the old plugi
 ## Compatibility
 
 - Minimum Obsidian version: **1.7.2**.
-- Desktop and mobile; English, Chinese and Spanish interfaces; light and dark themes.
+- Desktop and mobile; Simplified Chinese, Traditional Chinese, English, Spanish, Japanese and French interfaces; light and dark themes.
 - Some complex mobile interactions still require testing on a physical device. There is no automated end-to-end UI test suite yet.
 
 ## Build and test

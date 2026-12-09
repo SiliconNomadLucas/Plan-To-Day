@@ -21,7 +21,7 @@ import { TodoView, VIEW_TYPE_TODO } from "./src/views/TodoView";
 import { TodoNavView, VIEW_TYPE_TODO_NAV } from "./src/views/TodoNavView";
 import { TodoDetailSidebarView, VIEW_TYPE_TODO_DETAIL } from "./src/views/TodoDetailSidebarView";
 import { StatsService } from "./src/services/StatsService";
-import { setLanguage, t } from "./src/i18n";
+import { isTodoLanguage, setLanguage, t } from "./src/i18n";
 import type { ViewNav } from "./src/views/TodoView";
 import type { PlanKind } from "./src/models/Task";
 import { OnboardingModal } from "./src/ui/OnboardingModal";
@@ -474,6 +474,7 @@ export default class ObsidianTodoPlugin extends Plugin {
       : await loadLegacySettings(this.app.vault.adapter, this.app.vault.configDir);
     this.freshInstall = !hasSavedSettings && !legacySettings;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, legacySettings, savedSettings);
+    if (!isTodoLanguage(this.settings.language)) this.settings.language = DEFAULT_SETTINGS.language;
     if (legacySettings) await this.saveSettings();
 
     if (this.settings.sortConfig && (this.settings.sortConfig.primary.field as string) === "manual") {

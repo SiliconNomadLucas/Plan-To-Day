@@ -3,7 +3,7 @@ import type { TodoPluginLike } from "./TodoView";
 import { extractLocalDate } from "../utils/recurrence";
 import { getReviewRange, reviewDateToString, shiftReviewDate, type ReviewDateState, type ReviewMode } from "../utils/review";
 import { buildMonthlyReviewTrend, buildTagDistribution, buildWeeklyReviewTrend } from "../utils/review-data";
-import { isEnglish, isSpanish, spanishWeekdays, systemTagName, t } from "../i18n";
+import { systemTagName, t, weekdayHeaderWidth, weekdayLabels } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 import {
   renderDistributionBar,
@@ -54,7 +54,7 @@ export class ReviewRenderer {
     const allTags = this.plugin.tagService.getAll();
     const data = buildTagDistribution(tasks, allTags, kind).map((item) => ({
       label: item.name === "未分类"
-        ? (isEnglish() ? "Uncategorized" : t(item.name))
+        ? t(item.name)
         : systemTagName(allTags.find((tag) => tag.name === item.name) || { name: item.name, isDefault: false }),
       total: item.total,
       completed: item.completed,
@@ -99,7 +99,7 @@ export class ReviewRenderer {
     renderStatCard(statsRow, t("完成率"), summary.completionRate + "%", "bar-chart-2", "#91719E");
     renderStatCard(statsRow, t("逾期任务"), String(summary.overdue), "alert-triangle", "#BC6F67", () => { runAsyncAction(this.navigateWithFilter({ type: "overdue", value: "", label: t("逾期任务") }), "ReviewRenderer interaction"); });
 
-    const dayLabels = isEnglish() ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : isSpanish() ? spanishWeekdays(1) : ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    const dayLabels = weekdayLabels(1, weekdayHeaderWidth());
     const stackedData = stats.dailyTrend.map((item: { date: string; count: number; uncompleted: number }, index: number) => ({
       label: dayLabels[index] || item.date,
       segments: [
@@ -133,7 +133,7 @@ export class ReviewRenderer {
     calendarSection.createDiv({ cls: "todo-review-section-title", text: t("月度打卡") });
     renderMonthCalendar(calendarSection, state.year, state.month, stats.dailyTrend.map((item: { date: string; count: number }) => ({ date: item.date, count: item.count })));
 
-    const weekStackedData = buildWeeklyReviewTrend(stats.dailyTrend, isEnglish()).map((item) => ({
+    const weekStackedData = buildWeeklyReviewTrend(stats.dailyTrend).map((item) => ({
       label: item.label,
       segments: [
         { value: item.uncompleted, color: "#C8C8C8", label: t("未完成") },
@@ -168,7 +168,7 @@ export class ReviewRenderer {
     heatSection.createDiv({ cls: "todo-review-section-title", text: t("年度打卡") });
     renderYearHeatmap(heatSection, state.year, stats.dailyTrend.map((item: { date: string; count: number }) => ({ date: item.date, count: item.count })));
 
-    const monthStackedData = buildMonthlyReviewTrend(stats.dailyTrend, state.year, isEnglish()).map((item) => ({
+    const monthStackedData = buildMonthlyReviewTrend(stats.dailyTrend, state.year).map((item) => ({
       label: item.label,
       segments: [
         { value: item.uncompleted, color: "#C8C8C8", label: t("未完成") },

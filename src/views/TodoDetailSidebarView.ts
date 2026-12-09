@@ -1,4 +1,4 @@
-import { isSpanish, t } from "../i18n";
+import { t } from "../i18n";
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import type ObsidianTodoPlugin from "../../main";
 
@@ -14,7 +14,7 @@ export class TodoDetailSidebarView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_TODO_DETAIL; }
-  getDisplayText(): string { return isSpanish() ? t("任务详情") : "Todo Detail"; }
+  getDisplayText(): string { return t("任务详情"); }
   getIcon(): string { return "check-square"; }
 
   async onOpen(): Promise<void> {

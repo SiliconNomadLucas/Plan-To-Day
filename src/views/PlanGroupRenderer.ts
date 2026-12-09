@@ -5,7 +5,7 @@ import {
   getSubPeriodKeysForParent,
   periodKeySort,
 } from "../utils/period";
-import { isEnglish, t } from "../i18n";
+import { t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 import {
   localizedPeriodLabel,
@@ -47,7 +47,7 @@ export class PlanGroupRenderer {
       });
       header.createSpan({
         cls: "todo-plan-group-label",
-        text: localizedPeriodLabel(kind, periodKey, isEnglish()),
+        text: localizedPeriodLabel(kind, periodKey),
       });
       header.createSpan({ cls: "todo-plan-group-count", text: String(tasks.length) });
       const addButton = header.createSpan({ cls: "todo-plan-add-btn", text: "+" });
@@ -72,7 +72,7 @@ export class PlanGroupRenderer {
         });
         subHeader.createSpan({
           cls: "todo-plan-subgroup-label",
-          text: localizedSubGroupLabel(subKind, subKey, isEnglish()),
+          text: localizedSubGroupLabel(subKind, subKey),
         });
         subHeader.createSpan({ cls: "todo-plan-group-count", text: String(subTasks.length) });
         const subAddButton = subHeader.createSpan({ cls: "todo-plan-add-btn", text: "+" });
@@ -102,7 +102,7 @@ export class PlanGroupRenderer {
       });
       header.createSpan({
         cls: "todo-plan-subgroup-label",
-        text: localizedSubGroupLabel(subKind, subKey, isEnglish()),
+        text: localizedSubGroupLabel(subKind, subKey),
       });
       header.createSpan({ cls: "todo-plan-group-count", text: String(tasks.length) });
       const addButton = header.createSpan({ cls: "todo-plan-add-btn", text: "+" });

@@ -1,4 +1,4 @@
-import { formatSpanishDate, isSpanish, message } from "../i18n";
+import { formatMonthShort, message } from "../i18n";
 import type { Task } from "../models/Task";
 import { getISOWeekNumber, getISOWeekYear } from "./period";
 
@@ -63,7 +63,6 @@ export function buildTagDistribution(
 
 export function buildWeeklyReviewTrend(
   dailyTrend: Array<{ date: string; count: number; uncompleted: number }>,
-  english: boolean,
 ): ReviewTrendPoint[] {
   const groups = new Map<string, { week: number; completed: number; uncompleted: number }>();
   for (const item of dailyTrend) {
@@ -78,7 +77,7 @@ export function buildWeeklyReviewTrend(
   }
 
   return [...groups.values()].map((value) => ({
-    label: isSpanish() ? message("第{week}周", { week: value.week }) : english ? `Week ${value.week}` : `第${value.week}周`,
+    label: message("第{week}周", { week: value.week }),
     completed: value.completed,
     uncompleted: value.uncompleted,
   }));
@@ -87,7 +86,6 @@ export function buildWeeklyReviewTrend(
 export function buildMonthlyReviewTrend(
   dailyTrend: Array<{ date: string; count: number; uncompleted: number }>,
   year: number,
-  english: boolean,
 ): ReviewTrendPoint[] {
   const totals = Array.from({ length: 12 }, () => ({ completed: 0, uncompleted: 0 }));
   for (const item of dailyTrend) {
@@ -99,11 +97,7 @@ export function buildMonthlyReviewTrend(
   }
 
   return totals.map((value, index) => ({
-    label: isSpanish()
-      ? formatSpanishDate(new Date(year, index, 1), { month: "short" })
-      : english
-      ? new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date(year, index, 1))
-      : `${index + 1}月`,
+    label: formatMonthShort(new Date(year, index, 1)),
     ...value,
   }));
 }

@@ -2,7 +2,7 @@ import { App, ItemView, Modal, setIcon, WorkspaceLeaf } from "obsidian";
 import type ObsidianTodoPlugin from "../../main";
 import type { ViewNav } from "./TodoView";
 import type { PlanKind } from "../models/Task";
-import { isSpanish, localizeDom, t } from "../i18n";
+import { localizeDom, t } from "../i18n";
 import { openPluginSettings } from "../utils/obsidian-settings";
 import { runAsyncAction } from "../utils/async-action";
 
@@ -17,7 +17,7 @@ export class TodoNavView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_TODO_NAV; }
-  getDisplayText(): string { return isSpanish() ? t("任务导航") : "Todo"; }
+  getDisplayText(): string { return t("任务导航"); }
   getIcon(): string { return "check-square"; }
 
   async onOpen(): Promise<void> {

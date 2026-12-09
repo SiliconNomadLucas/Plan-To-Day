@@ -3,10 +3,10 @@ import type { Task, PlanKind } from "../models/Task";
 import type { TodoPluginLike } from "./TodoView";
 import { PlanGroupRenderer } from "./PlanGroupRenderer";
 import { extractLocalDate } from "../utils/recurrence";
-import { currentPeriodKey, getParentPeriodKey, getSubPeriodKeysForParent, localTodayStr, subGroupLabel } from "../utils/period";
+import { currentPeriodKey, getParentPeriodKey, getSubPeriodKeysForParent, localTodayStr } from "../utils/period";
 import { shiftGoalPeriodKey, summarizeGoalPeriod, getLifeGoalsForYear } from "../utils/goal-dashboard";
 import { localizedPeriodLabel, localizedSubGroupLabel } from "../utils/plan-labels";
-import { isEnglish, isSpanish, localizeDom, message, systemTagName, t } from "../i18n";
+import { formatMonthLong, localizeDom, message, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
 interface GoalDashboardHost {
@@ -54,7 +54,17 @@ export class GoalDashboardRenderer {
     return this.host.promptPlanCreate(kind, periodKey, parentId, tags);
   }
   private localizedSubGroupLabel(kind: PlanKind, key: string): string {
-    return localizedSubGroupLabel(kind, key, isEnglish());
+    return localizedSubGroupLabel(kind, key);
+  }
+
+  private periodNavLabel(kind: "year" | "month", key: string): string {
+    if (kind === "year") return message("{year}年", { year: key });
+    const [year, month] = key.split("-").map(Number);
+    return message("{year}年{month}月", {
+      year,
+      month,
+      monthName: formatMonthLong(new Date(year, month - 1, 1)),
+    });
   }
 
   dispose(): void {
@@ -82,14 +92,14 @@ export class GoalDashboardRenderer {
     const nav = stickyHeader.createDiv({ cls: "todo-goal-nav" });
     const prevBtn = nav.createEl("button", { cls: "todo-goal-nav-btn", text: "◀" });
     prevBtn.setAttribute("aria-label", t("上一周期"));
-    const labelEl = nav.createSpan({ cls: "todo-goal-nav-label", text: kind === "year" && !isSpanish() && !isEnglish() ? periodKey + " 年" : periodKey });
+    const labelEl = nav.createSpan({ cls: "todo-goal-nav-label", text: this.periodNavLabel(kind, periodKey) });
     const nextBtn = nav.createEl("button", { cls: "todo-goal-nav-btn", text: "▶" });
     nextBtn.setAttribute("aria-label", t("下一周期"));
     const backBtn = nav.createEl("button", { cls: "todo-goal-nav-btn todo-goal-nav-back", text: kind === "year" ? t("回到今年") : t("回到本月") });
     backBtn.setAttribute("aria-label", t("回到当前"));
 
     const updateLabel = () => {
-      labelEl.setText(kind === "year" && !isSpanish() && !isEnglish() ? (this.periodKey ?? "") + " 年" : (this.periodKey ?? ""));
+      labelEl.setText(this.periodNavLabel(kind, this.periodKey ?? ""));
       localizeDom(nav);
     };
     const shift = (delta: number) => {
@@ -138,7 +148,7 @@ export class GoalDashboardRenderer {
           parentKind: "quarter",
           childKind: "month",
           periodKey,
-          label: isEnglish() ? this.localizedSubGroupLabel("quarter", quarterKey) + " Goals" : subGroupLabel("quarter", quarterKey) + " 目标",
+          label: message("{label} 目标", { label: this.localizedSubGroupLabel("quarter", quarterKey) }),
           emptyText: t("暂无季度目标"),
           alreadyLinkedText: t("该季度目标已关联当前月份目标"),
           dropText: t("释放以创建同名月度目标"),
@@ -151,7 +161,7 @@ export class GoalDashboardRenderer {
         parentKind: "life",
         childKind: "year",
         periodKey,
-        label: isEnglish() ? "Life Goals of " + periodKey : periodKey + " 年人生目标",
+        label: message("{year} 年人生目标", { year: periodKey }),
         emptyText: t("暂无人生目标"),
         alreadyLinkedText: t("该人生目标已关联当前年度目标"),
         dropText: t("释放以创建同名年度目标"),
@@ -316,7 +326,7 @@ export class GoalDashboardRenderer {
         else { await this.plugin.taskService.complete(goal.id); }
         this.refreshGoalCardAndStats(goal.id, kind);
       })(), "GoalDashboardRenderer interaction"); });
-      row1.createSpan({ cls: "todo-goal-card-title", text: goal.title, attr: isSpanish() ? { "data-overdue": " (" + t("逾期") + ")" } : {} });
+      row1.createSpan({ cls: "todo-goal-card-title", text: goal.title, attr: { "data-overdue": " (" + t("逾期") + ")" } });
       if (!goal.isCompleted && goal.status !== "active") {
         const statusEl = row1.createSpan({ cls: "todo-goal-status-badge" + (goal.status === "shelved" ? " is-shelved" : " is-abandoned") });
         statusEl.setText(goal.status === "shelved" ? t("已搁置") : t("已放弃"));
@@ -335,7 +345,7 @@ export class GoalDashboardRenderer {
         if (parent) {
           const parentLabelMap: Record<string, string> = { life: "人生目标", year: "年度目标", quarter: "季度目标", month: "月度目标" };
           const parentLabel = parentLabelMap[parent.planKind ?? ""] ?? "上级目标";
-          right.createSpan({ cls: "todo-goal-card-parent-label", text: (isSpanish() || isEnglish() ? t(parentLabel) + ": " : parentLabel + "：") + parent.title });
+          right.createSpan({ cls: "todo-goal-card-parent-label", text: t(parentLabel) + t("：") + parent.title });
         }
         if (goalTags.length > 0) {
           goalTags.forEach((tag, i) => {
@@ -753,7 +763,7 @@ export class GoalDashboardRenderer {
     for (const key of this.getGoalPeriodMoveOptions(goal)) {
       submenu.addItem((item) => item
         .setTitle(goal.planKind === "month"
-          ? localizedPeriodLabel("month", key, isEnglish())
+          ? localizedPeriodLabel("month", key)
           : this.localizedSubGroupLabel("week", key))
         .setIcon(goal.planKind === "month" ? "calendar-days" : "calendar-range")
         .setChecked(goal.planPeriodKey === key)

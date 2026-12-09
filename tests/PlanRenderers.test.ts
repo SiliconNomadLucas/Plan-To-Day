@@ -419,7 +419,7 @@ describe("plan renderers", () => {
       stopPropagation: vi.fn(),
     });
     Menu.instances.at(-1)?.items.find((item) => item.title === "移动到周期...")?.trigger();
-    const menuItem = Menu.instances.at(-1)?.items.find((item) => item.title === "2026.12 月度计划");
+    const menuItem = Menu.instances.at(-1)?.items.find((item) => item.title === "2026年12月计划");
     expect(menuItem).toBeDefined();
     await menuItem?.trigger();
     expect(service.update).toHaveBeenCalledWith(monthGoal.id, { planPeriodKey: "2026-12" });

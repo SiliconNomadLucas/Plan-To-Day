@@ -32,7 +32,7 @@ describe("review utilities", () => {
       weekYear: 2020,
       week: 53,
     });
-    expect(formatReviewTitle(state, "week", false)).toBe("2020年第53周 (12.28 - 1.3)");
+    expect(formatReviewTitle(state, "week")).toBe("2020年第53周 (12.28 - 1.3)");
   });
 
   it("formats a review date for service queries", () => {

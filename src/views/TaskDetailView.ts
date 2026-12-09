@@ -8,7 +8,7 @@ import { AgePickerModal, DatePickerModal, RecurrencePickerModal } from "../ui/Ta
 import { ParentPickerModal, TagPickerModal } from "../ui/TaskPickerModals";
 import { formatRecurrenceDisplay, pickRecurrenceFocusTask } from "../utils/recurrence";
 import { localTodayStr, ageFromDueDate } from "../utils/period";
-import { formatSpanishTaskDate, getLanguage, isEnglish, isSpanish, localizeDom, message, systemTagName, t } from "../i18n";
+import { formatTaskDate, isChinese, localizeDom, message, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
 export interface ScheduleSidebarItem {
@@ -427,7 +427,7 @@ export class TaskDetailView {
       unsetText: "添加截止时间",
       isSet: hasDue,
       displayText: display,
-      onClick: () => { new DatePickerModal(this.app, task.dueDate, "end", (date) => { void this.saveChanges({ dueDate: date }); }, undefined, getLanguage() === "zh" && this.plugin.settings.showLunarCalendar).open(); },
+      onClick: () => { new DatePickerModal(this.app, task.dueDate, "end", (date) => { void this.saveChanges({ dueDate: date }); }, undefined, isChinese() && this.plugin.settings.showLunarCalendar).open(); },
       onClear: () => { void this.saveChanges({ dueDate: null }); },
     });
   }
@@ -463,7 +463,7 @@ export class TaskDetailView {
       unsetText: "添加开始时间",
       isSet: hasStart,
       displayText: display,
-      onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { void this.saveChanges({ startDate: date }); }, (startIso, endIso) => { void this.saveChanges({ startDate: startIso, dueDate: endIso }); }, getLanguage() === "zh" && this.plugin.settings.showLunarCalendar).open(); },
+      onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { void this.saveChanges({ startDate: date }); }, (startIso, endIso) => { void this.saveChanges({ startDate: startIso, dueDate: endIso }); }, isChinese() && this.plugin.settings.showLunarCalendar).open(); },
       onClear: () => { void this.saveChanges({ startDate: null }); },
     });
   }
@@ -471,7 +471,7 @@ export class TaskDetailView {
   private createRecurrenceRow(parent: HTMLElement, task: Task): void {
     const hasRec = !!task.recurrence;
     let display = "设置重复";
-    if (hasRec && task.recurrence) { display = isEnglish() ? "Recurring" : t("重复：") + formatRecurrenceDisplay(task.recurrence); }
+    if (hasRec && task.recurrence) { display = t("重复：") + formatRecurrenceDisplay(task.recurrence); }
     this.createPropertyRow(parent, task, {
       icon: "repeat",
       unsetText: "设置重复",
@@ -550,7 +550,7 @@ export class TaskDetailView {
 
   private createWeekPlanActionRows(parent: HTMLElement, task: Task): void {
     this.createPropertyRow(parent, task, { icon: "sun", unsetText: "安排到今天", isSet: false, displayText: "安排到今天", onClick: () => { void this.scheduleWeekPlan(task, localTodayStr()); }, onClear: () => undefined });
-    this.createPropertyRow(parent, task, { icon: "calendar-days", unsetText: "安排到指定日期", isSet: false, displayText: "安排到指定日期", onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { if (date) void this.scheduleWeekPlan(task, date.substring(0, 10)); }, undefined, getLanguage() === "zh" && this.plugin.settings.showLunarCalendar).open(); }, onClear: () => undefined });
+    this.createPropertyRow(parent, task, { icon: "calendar-days", unsetText: "安排到指定日期", isSet: false, displayText: "安排到指定日期", onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { if (date) void this.scheduleWeekPlan(task, date.substring(0, 10)); }, undefined, isChinese() && this.plugin.settings.showLunarCalendar).open(); }, onClear: () => undefined });
     this.createPropertyRow(parent, task, { icon: "split", unsetText: "拆分为日任务", isSet: false, displayText: "拆分为日任务", onClick: () => { void this.splitWeekPlan(task); }, onClear: () => undefined });
   }
 
@@ -865,37 +865,12 @@ export class TaskDetailView {
   }
 
   private formatDisplayDate(isoValue: string): string {
-    if (isSpanish()) return formatSpanishTaskDate(isoValue, true);
-    if (!isoValue) return "";
-    const d = new Date(isoValue);
-    if (Number.isNaN(d.getTime())) return "";
-    const pad = (n: number) => String(n).padStart(2, "0");
-    if (isEnglish()) {
-      const datePart = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(d);
-      return d.getHours() || d.getMinutes() ? datePart + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : datePart;
-    }
-    const h = pad(d.getHours());
-    const m = pad(d.getMinutes());
-    const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-    const weekday = weekdays[d.getDay()];
-    if (h === "00" && m === "00") {
-      return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日 " + weekday;
-    }
-    return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日 " + weekday + " " + h + ":" + m;
+    return formatTaskDate(isoValue, true);
   }
 
   private formatCreatedDate(isoValue: string): string {
-    if (isSpanish()) {
-      const date = formatSpanishTaskDate(isoValue);
-      return date ? t("创建于 ") + date : "";
-    }
-    if (!isoValue) return "";
-    const d = new Date(isoValue);
-    if (Number.isNaN(d.getTime())) return "";
-    if (isEnglish()) {
-      return t("创建于 ") + new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(d);
-    }
-    return "创建于 " + d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+    const date = formatTaskDate(isoValue, false);
+    return date ? t("创建于 ") + date : "";
   }
 
 
