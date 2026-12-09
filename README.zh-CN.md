@@ -25,31 +25,31 @@ Plan to Day 让规划与执行留在同一个地方。你可以先写下不同�
 
 所有规划视图共用同一套层级：人生目标 → 年度目标 → 季度目标 → 月度目标 → 周任务。每一层都可以单独编辑，目标移动时关联关系会保留。
 
-<img src="docs/images/readme/zh/plan-life-goals-by-age.png" alt="为每个年龄段设置人生目标" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-life-goals-by-age.png" alt="为每个年龄段设置人生目标" width="424"></p>
 
 在人生计划视图里，你可以为每个年龄段设置人生目标。这些人生目标是年度计划的起点，也可以直接拖拽到某个年份上。
 
-<img src="docs/images/readme/zh/plan-year-list-quarter-goals.png" alt="年度计划视图的列表模式" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-year-list-quarter-goals.png" alt="年度计划视图的列表模式" width="424"></p>
 
 年度计划视图支持卡片与列表两种布局。列表模式下每一行对应一个季度，整个年度可以一眼看完。
 
-<img src="docs/images/readme/zh/plan-year-split-goal-into-quarters.png" alt="把年度目标拆分为季度目标" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-year-split-goal-into-quarters.png" alt="把年度目标拆分为季度目标" width="424"></p>
 
 年度目标可以直接拆分为季度目标，不必重新输入。季度目标会继承父级目标，进度也会向上汇总到年度。
 
-<img src="docs/images/readme/zh/plan-year-drag-life-goal.png" alt="拖拽人生目标创建年度目标" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-year-drag-life-goal.png" alt="拖拽人生目标创建年度目标" width="424"></p>
 
 把人生目标拖拽到某个年份，即可创建年度目标；若该年度目标已经存在，则会建立关联而不是重复创建。
 
-<img src="docs/images/readme/zh/plan-month-list-weekly-tasks.png" alt="月度计划视图的列表模式" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-month-list-weekly-tasks.png" alt="月度计划视图的列表模式" width="424"></p>
 
 月度计划视图同样支持列表模式：按周列出当月每一周以及计划完成的任务。
 
-<img src="docs/images/readme/zh/plan-month-split-goal-into-weeks.png" alt="把月度目标拆分为每周任务" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-month-split-goal-into-weeks.png" alt="把月度目标拆分为每周任务" width="424"></p>
 
 月度目标可以拆分为每周任务。这些周任务正是新的一周开始时「我的一天」推荐的候选。
 
-<img src="docs/images/readme/zh/plan-month-drag-quarter-goal.png" alt="拖拽季度目标创建月度目标" width="424">
+<p align="center"><img src="docs/images/readme/zh/plan-month-drag-quarter-goal.png" alt="拖拽季度目标创建月度目标" width="424"></p>
 
 把季度目标拖拽到某个月份，即可创建或关联该月的月度目标，让人生目标到周的链条始终连贯。
 
@@ -57,11 +57,11 @@ Plan to Day 让规划与执行留在同一个地方。你可以先写下不同�
 
 「我的一天」是今天的工作台。它展示当天安排的任务，并允许你不离开视图就添加更多待办。
 
-<img src="docs/images/readme/zh/my-day-hourly-tasks.png" alt="按小时查看当天的待办事项" width="424">
+<p align="center"><img src="docs/images/readme/zh/my-day-hourly-tasks.png" alt="按小时查看当天的待办事项" width="424"></p>
 
 任务按小时分组，一天的安排读起来像日程表而不是杂乱的清单。未完成的任务可以顺延、改期或就地完成。
 
-<img src="docs/images/readme/zh/my-day-add-weekly-tasks.png" alt="把周任务加入我的一天" width="424">
+<p align="center"><img src="docs/images/readme/zh/my-day-add-weekly-tasks.png" alt="把周任务加入我的一天" width="424"></p>
 
 推荐按钮会依据本周目标、未完成任务与本地规则给出建议。建议只是预览：在你加入之前不会创建任何内容，加入后的每一条都会成为关联到周目标的普通任务。
 
@@ -69,33 +69,33 @@ Plan to Day 让规划与执行留在同一个地方。你可以先写下不同�
 
 日程视图以时间轴展示某一天、本周或本月的任务。
 
-<img src="docs/images/readme/zh/schedule-day-timeline.png" alt="当天的时间轴" width="424">
+<p align="center"><img src="docs/images/readme/zh/schedule-day-timeline.png" alt="当天的时间轴" width="424"></p>
 
-<img src="docs/images/readme/zh/schedule-week-timeline.png" alt="本周的时间轴" width="424">
+<p align="center"><img src="docs/images/readme/zh/schedule-week-timeline.png" alt="本周的时间轴" width="424"></p>
 
-<img src="docs/images/readme/zh/schedule-month-timeline.png" alt="本月的时间轴" width="424">
+<p align="center"><img src="docs/images/readme/zh/schedule-month-timeline.png" alt="本月的时间轴" width="424"></p>
 
 时间轴上的色块可以拖到别的时间，也可以拉伸来改变时长。两种操作都会修改任务本身的时间，而不是复制一份新的任务。
 
-<img src="docs/images/readme/zh/schedule-drag-time-blocks.png" alt="拖拽色块调整任务时间" width="424">
+<p align="center"><img src="docs/images/readme/zh/schedule-drag-time-blocks.png" alt="拖拽色块调整任务时间" width="424"></p>
 
-<img src="docs/images/readme/zh/schedule-resize-time-blocks.png" alt="拉伸色块调整任务时长" width="424">
+<p align="center"><img src="docs/images/readme/zh/schedule-resize-time-blocks.png" alt="拉伸色块调整任务时长" width="424"></p>
 
 当重复任务在时间轴上产生大量重复色块时，可以在设置中隐藏重复实例，让日程保持清爽易读。
 
-<img src="docs/images/readme/zh/schedule-hide-duplicate-tasks.png" alt="隐藏重复任务" width="424">
+<p align="center"><img src="docs/images/readme/zh/schedule-hide-duplicate-tasks.png" alt="隐藏重复任务" width="424"></p>
 
 ### 统计视图
 
 复盘覆盖日、周、月、年四个维度。每个视图都会组合完成数量、趋势与标签分布。
 
-<img src="docs/images/readme/zh/statistics-day.png" alt="日视图统计" width="424">
+<p align="center"><img src="docs/images/readme/zh/statistics-day.png" alt="日视图统计" width="424"></p>
 
-<img src="docs/images/readme/zh/statistics-week.png" alt="周视图统计" width="424">
+<p align="center"><img src="docs/images/readme/zh/statistics-week.png" alt="周视图统计" width="424"></p>
 
-<img src="docs/images/readme/zh/statistics-month.png" alt="月视图统计" width="424">
+<p align="center"><img src="docs/images/readme/zh/statistics-month.png" alt="月视图统计" width="424"></p>
 
-<img src="docs/images/readme/zh/statistics-year.png" alt="年视图统计" width="424">
+<p align="center"><img src="docs/images/readme/zh/statistics-year.png" alt="年视图统计" width="424"></p>
 
 同一份数据可以用热力图、折线图或标签明细来阅读，方便判断这一周是否真的按计划推进。
 
@@ -103,23 +103,23 @@ Plan to Day 让规划与执行留在同一个地方。你可以先写下不同�
 
 任务存放在自定义列表中。列表可以改名、更换图标并设置标签，在其中创建的任务会自动继承这些标签。
 
-<img src="docs/images/readme/zh/custom-list-edit-name-icon-tags.png" alt="编辑列表的名称、图标和标签" width="424">
+<p align="center"><img src="docs/images/readme/zh/custom-list-edit-name-icon-tags.png" alt="编辑列表的名称、图标和标签" width="424"></p>
 
-<img src="docs/images/readme/zh/custom-list-inherit-tags.png" alt="列表中的任务会继承列表的标签" width="424">
+<p align="center"><img src="docs/images/readme/zh/custom-list-inherit-tags.png" alt="列表中的任务会继承列表的标签" width="424"></p>
 
 标签也可以在任务上自由编辑，因此同一个任务可以同时属于某个项目、某个场景与某个优先级。
 
-<img src="docs/images/readme/zh/tags-edit-task-tags.png" alt="编辑任务的标签" width="424">
+<p align="center"><img src="docs/images/readme/zh/tags-edit-task-tags.png" alt="编辑任务的标签" width="424"></p>
 
 ### 快捷操作与回收站
 
 右键点击任务即可打开最常用的操作：安排时间、调整优先级、复制、移动，或在不打开任务的情况下直接完成。
 
-<img src="docs/images/readme/zh/context-menu-quick-actions.png" alt="右键菜单中的快捷操作" width="424">
+<p align="center"><img src="docs/images/readme/zh/context-menu-quick-actions.png" alt="右键菜单中的快捷操作" width="424"></p>
 
 删除的任务会先进入回收站。需要时可以恢复，确认不再需要后再彻底删除。
 
-<img src="docs/images/readme/zh/trash-restore-or-delete-tasks.png" alt="在回收站恢复或彻底删除任务" width="424">
+<p align="center"><img src="docs/images/readme/zh/trash-restore-or-delete-tasks.png" alt="在回收站恢复或彻底删除任务" width="424"></p>
 
 ## 安装
 

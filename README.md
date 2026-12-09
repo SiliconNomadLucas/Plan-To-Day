@@ -25,31 +25,31 @@ The plugin runs entirely inside your vault. Tasks, lists, tags, groups and backu
 
 The planning views share one hierarchy: life goal → yearly goal → quarterly goal → monthly goal → weekly task. Every level can be edited on its own, and relationships are kept when a goal moves.
 
-<img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="Life goals set for each age range" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="Life goals set for each age range" width="424"></p>
 
 In the Life Plan view you set a life goal for every age range. Those life goals are the starting point of the annual plan and can be dragged directly onto a year.
 
-<img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="Year view in list mode" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="Year view in list mode" width="424"></p>
 
 The year view switches between a card layout and a list layout. In list mode each row is a quarter, so the whole year can be reviewed at a glance.
 
-<img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="Split an annual goal into quarterly goals" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="Split an annual goal into quarterly goals" width="424"></p>
 
 An annual goal can be split into quarterly goals without retyping it. The quarterly goals inherit the parent goal, and progress rolls up to the year.
 
-<img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="Drag a life goal to create an annual goal" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="Drag a life goal to create an annual goal" width="424"></p>
 
 Dragging a life goal onto a year creates an annual goal, or links the year to an existing goal when it already exists.
 
-<img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="Month view in list mode" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="Month view in list mode" width="424"></p>
 
 The month view works the same way: a list mode shows every week of the month and the tasks planned for it.
 
-<img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="Split a monthly goal into weekly tasks" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="Split a monthly goal into weekly tasks" width="424"></p>
 
 A monthly goal can be split into weekly tasks. The weekly tasks become the candidates that My Day suggests when the week begins.
 
-<img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="Drag a quarterly goal to create a monthly goal" width="424">
+<p align="center"><img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="Drag a quarterly goal to create a monthly goal" width="424"></p>
 
 Dragging a quarterly goal onto a month creates or links the monthly goal for that month, so the chain from life goal to week stays connected.
 
@@ -57,11 +57,11 @@ Dragging a quarterly goal onto a month creates or links the monthly goal for tha
 
 My Day is the working surface for today. It shows the tasks scheduled for the current day and lets you add more without leaving the view.
 
-<img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="My Day with tasks in hourly slots" width="424">
+<p align="center"><img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="My Day with tasks in hourly slots" width="424"></p>
 
 Tasks are grouped by hour, so the day reads like an agenda instead of an unsorted checklist. Unfinished tasks can be moved forward, rescheduled or completed in place.
 
-<img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="Add weekly tasks to My Day" width="424">
+<p align="center"><img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="Add weekly tasks to My Day" width="424"></p>
 
 The suggestion button proposes tasks from this week's goals, based on unfinished work and local rules. Suggestions are previews: nothing is created until you add them, and every added suggestion becomes a normal task linked to its weekly goal.
 
@@ -69,33 +69,33 @@ The suggestion button proposes tasks from this week's goals, based on unfinished
 
 The schedule view shows tasks on a timeline for a single day, the current week or the current month.
 
-<img src="docs/images/readme/en/schedule-day-timeline.png" alt="Day timeline" width="424">
+<p align="center"><img src="docs/images/readme/en/schedule-day-timeline.png" alt="Day timeline" width="424"></p>
 
-<img src="docs/images/readme/en/schedule-week-timeline.png" alt="Week timeline" width="424">
+<p align="center"><img src="docs/images/readme/en/schedule-week-timeline.png" alt="Week timeline" width="424"></p>
 
-<img src="docs/images/readme/en/schedule-month-timeline.png" alt="Month timeline" width="424">
+<p align="center"><img src="docs/images/readme/en/schedule-month-timeline.png" alt="Month timeline" width="424"></p>
 
 Time blocks can be dragged to another time or stretched to change their duration. Both actions update the task's time instead of creating a copy.
 
-<img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="Drag a time block to reschedule it" width="424">
+<p align="center"><img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="Drag a time block to reschedule it" width="424"></p>
 
-<img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="Stretch a time block to change its duration" width="424">
+<p align="center"><img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="Stretch a time block to change its duration" width="424"></p>
 
 When a repeating task fills the timeline with duplicates, the setting can hide the repeated instances so the schedule stays readable.
 
-<img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="Hide duplicate recurring tasks" width="424">
+<p align="center"><img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="Hide duplicate recurring tasks" width="424"></p>
 
 ### Statistics
 
 Reviews are available for a day, a week, a month and a year. Each view combines completion counts, trends and tag distributions.
 
-<img src="docs/images/readme/en/statistics-day.png" alt="Daily statistics" width="424">
+<p align="center"><img src="docs/images/readme/en/statistics-day.png" alt="Daily statistics" width="424"></p>
 
-<img src="docs/images/readme/en/statistics-week.png" alt="Weekly statistics" width="424">
+<p align="center"><img src="docs/images/readme/en/statistics-week.png" alt="Weekly statistics" width="424"></p>
 
-<img src="docs/images/readme/en/statistics-month.png" alt="Monthly statistics" width="424">
+<p align="center"><img src="docs/images/readme/en/statistics-month.png" alt="Monthly statistics" width="424"></p>
 
-<img src="docs/images/readme/en/statistics-year.png" alt="Yearly statistics" width="424">
+<p align="center"><img src="docs/images/readme/en/statistics-year.png" alt="Yearly statistics" width="424"></p>
 
 The same data can be read as a heat map, a line chart or a breakdown by tag, which makes it easy to see whether the week matched the plan.
 
@@ -103,23 +103,23 @@ The same data can be read as a heat map, a line chart or a breakdown by tag, whi
 
 Tasks live in custom lists. A list can be renamed, given an icon, and tagged; tasks created inside it inherit those tags automatically.
 
-<img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="Edit a list name, icon and tags" width="424">
+<p align="center"><img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="Edit a list name, icon and tags" width="424"></p>
 
-<img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="Tasks inherit the list's tags" width="424">
+<p align="center"><img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="Tasks inherit the list's tags" width="424"></p>
 
 Tags are also editable on the task itself, so the same task can belong to a project, a context and a priority at once.
 
-<img src="docs/images/readme/en/tags-edit-task-tags.png" alt="Edit the tags of a task" width="424">
+<p align="center"><img src="docs/images/readme/en/tags-edit-task-tags.png" alt="Edit the tags of a task" width="424"></p>
 
 ### Quick actions and trash
 
 Right-clicking a task opens the actions that are used most often: schedule, prioritize, duplicate, move, or complete without opening the task.
 
-<img src="docs/images/readme/en/context-menu-quick-actions.png" alt="Context menu with quick actions" width="424">
+<p align="center"><img src="docs/images/readme/en/context-menu-quick-actions.png" alt="Context menu with quick actions" width="424"></p>
 
 Deleted tasks go to the recycle bin first. They can be restored, or permanently deleted when they are no longer needed.
 
-<img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="Recycle bin to restore or permanently delete tasks" width="424">
+<p align="center"><img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="Recycle bin to restore or permanently delete tasks" width="424"></p>
 
 ## Install
 
