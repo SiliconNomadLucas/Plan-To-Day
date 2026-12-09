@@ -25,19 +25,31 @@ Plan to Day は、計画と実行を同じ場所に保ちます。年齢ごと�
 
 計画ビューは一つの階層を共有します。人生の目標 → 年目標 → 四半期目標 → 月目標 → 週タスクです。各レベルは個別に編集でき、目標を移動しても関連は保たれます。
 
-| <img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="年齢層ごとに設定した人生の目標" width="380"> | <img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="リスト表示の年ビュー" width="380"> |
-| --- | --- |
-| 人生計画ビューでは、年齢層ごとに人生の目標を設定します。これらの人生の目標は年間計画の出発点となり、年へ直接ドラッグできます。 | 年ビューはカード表示とリスト表示を切り替えられます。リスト表示では各行が四半期なので、一年全体を一目で確認できます。 |
+<img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="年齢層ごとに設定した人生の目標" width="424">
 
-| <img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="年目標を四半期目標に分割" width="380"> | <img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="人生の目標をドラッグして年目標を作成" width="380"> |
-| --- | --- |
-| 年目標は入力し直すことなく四半期目標に分割できます。四半期目標は親目標を引き継ぎ、進捗は年に集約されます。 | 人生の目標を年へドラッグすると年目標が作成されます。すでに同じ目標がある場合は、その年を既存の目標に関連付けます。 |
+人生計画ビューでは、年齢層ごとに人生の目標を設定します。これらの人生の目標は年間計画の出発点となり、年へ直接ドラッグできます。
 
-| <img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="リスト表示の月ビュー" width="380"> | <img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="月目標を週タスクに分割" width="380"> |
-| --- | --- |
-| 月ビューも同じ仕組みです。リスト表示では月の各週と、その週に計画されたタスクを表示します。 | 月目標は週タスクに分割できます。週タスクは、週の始めに「今日」が提案する候補になります。 |
+<img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="リスト表示の年ビュー" width="424">
 
-<img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="四半期目標をドラッグして月目標を作成" width="380">
+年ビューはカード表示とリスト表示を切り替えられます。リスト表示では各行が四半期なので、一年全体を一目で確認できます。
+
+<img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="年目標を四半期目標に分割" width="424">
+
+年目標は入力し直すことなく四半期目標に分割できます。四半期目標は親目標を引き継ぎ、進捗は年に集約されます。
+
+<img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="人生の目標をドラッグして年目標を作成" width="424">
+
+人生の目標を年へドラッグすると年目標が作成されます。すでに同じ目標がある場合は、その年を既存の目標に関連付けます。
+
+<img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="リスト表示の月ビュー" width="424">
+
+月ビューも同じ仕組みです。リスト表示では月の各週と、その週に計画されたタスクを表示します。
+
+<img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="月目標を週タスクに分割" width="424">
+
+月目標は週タスクに分割できます。週タスクは、週の始めに「今日」が提案する候補になります。
+
+<img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="四半期目標をドラッグして月目標を作成" width="424">
 
 四半期目標を月へドラッグすると、その月の月目標を作成または関連付けます。これにより、人生の目標から週までのつながりが保たれます。
 
@@ -45,37 +57,45 @@ Plan to Day は、計画と実行を同じ場所に保ちます。年齢ごと�
 
 「今日」は、その日の作業場所です。当日に予定されたタスクを表示し、ビューを離れることなく追加できます。
 
-| <img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="時間枠ごとにタスクを並べた「今日」" width="380"> | <img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="今週のタスクを「今日」に追加" width="380"> |
-| --- | --- |
-| タスクは時間ごとにまとめられるので、一日は整理されていないチェックリストではなく、アジェンダのように読めます。未完了のタスクは先送りしたり、予定を変更したり、その場で完了したりできます。 | 提案ボタンは、未完了の作業とローカルのルールに基づいて、今週の目標からタスクを提案します。提案はプレビューです。追加するまで何も作成されず、追加した提案は週目標に関連付いた通常のタスクになります。 |
+<img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="時間枠ごとにタスクを並べた「今日」" width="424">
+
+タスクは時間ごとにまとめられるので、一日は整理されていないチェックリストではなく、アジェンダのように読めます。未完了のタスクは先送りしたり、予定を変更したり、その場で完了したりできます。
+
+<img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="今週のタスクを「今日」に追加" width="424">
+
+提案ボタンは、未完了の作業とローカルのルールに基づいて、今週の目標からタスクを提案します。提案はプレビューです。追加するまで何も作成されず、追加した提案は週目標に関連付いた通常のタスクになります。
 
 ### マイスケジュール
 
 スケジュールビューでは、1日・今週・今月のタイムライン上にタスクを表示します。
 
-| <img src="docs/images/readme/en/schedule-day-timeline.png" alt="日のタイムライン" width="380"> | <img src="docs/images/readme/en/schedule-week-timeline.png" alt="週のタイムライン" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/schedule-day-timeline.png" alt="日のタイムライン" width="424">
 
-<img src="docs/images/readme/en/schedule-month-timeline.png" alt="月のタイムライン" width="380">
+<img src="docs/images/readme/en/schedule-week-timeline.png" alt="週のタイムライン" width="424">
+
+<img src="docs/images/readme/en/schedule-month-timeline.png" alt="月のタイムライン" width="424">
 
 時間ブロックは別の時間へドラッグしたり、伸縮して所要時間を変更したりできます。どちらの操作もコピーを作成せず、タスクの時間を更新します。
 
-| <img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="時間ブロックをドラッグして予定を変更" width="380"> | <img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="時間ブロックを伸縮して所要時間を変更" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="時間ブロックをドラッグして予定を変更" width="424">
+
+<img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="時間ブロックを伸縮して所要時間を変更" width="424">
 
 繰り返しタスクの重複でタイムラインがいっぱいになる場合は、設定で繰り返しインスタンスを非表示にして、スケジュールを読みやすく保てます。
 
-<img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="重複した繰り返しタスクを非表示" width="380">
+<img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="重複した繰り返しタスクを非表示" width="424">
 
 ### 統計
 
 振り返りは日・週・月・年単位で利用できます。各ビューは完了数・推移・タグの分布を組み合わせて表示します。
 
-| <img src="docs/images/readme/en/statistics-day.png" alt="日別の統計" width="380"> | <img src="docs/images/readme/en/statistics-week.png" alt="週別の統計" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/statistics-day.png" alt="日別の統計" width="424">
 
-| <img src="docs/images/readme/en/statistics-month.png" alt="月別の統計" width="380"> | <img src="docs/images/readme/en/statistics-year.png" alt="年別の統計" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/statistics-week.png" alt="週別の統計" width="424">
+
+<img src="docs/images/readme/en/statistics-month.png" alt="月別の統計" width="424">
+
+<img src="docs/images/readme/en/statistics-year.png" alt="年別の統計" width="424">
 
 同じデータをヒートマップ、折れ線グラフ、タグ別の内訳として読み取れるので、その週が計画どおりだったかを簡単に確認できます。
 
@@ -83,18 +103,23 @@ Plan to Day は、計画と実行を同じ場所に保ちます。年齢ごと�
 
 タスクはカスタムリストに保存されます。リストは名前の変更・アイコンの設定・タグ付けができ、その中で作成したタスクはタグを自動的に引き継ぎます。
 
-| <img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="リストの名前・アイコン・タグを編集" width="380"> | <img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="タスクがリストのタグを引き継ぐ" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="リストの名前・アイコン・タグを編集" width="424">
+
+<img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="タスクがリストのタグを引き継ぐ" width="424">
 
 タグはタスク自体でも編集できるので、同じタスクをプロジェクト・状況・優先度に同時に所属させられます。
 
-<img src="docs/images/readme/en/tags-edit-task-tags.png" alt="タスクのタグを編集" width="380">
+<img src="docs/images/readme/en/tags-edit-task-tags.png" alt="タスクのタグを編集" width="424">
 
 ### クイック操作とゴミ箱
 
-| <img src="docs/images/readme/en/context-menu-quick-actions.png" alt="クイック操作を備えたコンテキストメニュー" width="380"> | <img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="タスクを復元または完全削除するゴミ箱" width="380"> |
-| --- | --- |
-| タスクを右クリックすると、よく使う操作が開きます。タスクを開かずに予定の設定・優先度の変更・複製・移動・完了ができます。 | 削除したタスクはまずゴミ箱に入ります。復元することも、不要になったら完全に削除することもできます。 |
+タスクを右クリックすると、よく使う操作が開きます。タスクを開かずに予定の設定・優先度の変更・複製・移動・完了ができます。
+
+<img src="docs/images/readme/en/context-menu-quick-actions.png" alt="クイック操作を備えたコンテキストメニュー" width="424">
+
+削除したタスクはまずゴミ箱に入ります。復元することも、不要になったら完全に削除することもできます。
+
+<img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="タスクを復元または完全削除するゴミ箱" width="424">
 
 ## インストール
 

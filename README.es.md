@@ -25,19 +25,31 @@ El plugin se ejecuta por completo dentro de tu bóveda. Las tareas, las listas, 
 
 Todas las vistas de planificación comparten una misma jerarquía: objetivo de vida → objetivo anual → objetivo trimestral → objetivo mensual → tarea semanal. Cada nivel se puede editar por separado, y las relaciones se conservan cuando un objetivo se mueve.
 
-| <img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="Objetivos de vida definidos para cada rango de edad" width="380"> | <img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="Vista anual en modo de lista" width="380"> |
-| --- | --- |
-| En la vista de Plan de vida defines un objetivo de vida para cada rango de edad. Esos objetivos de vida son el punto de partida del plan anual y se pueden arrastrar directamente sobre un año. | La vista anual alterna entre un diseño de tarjetas y uno de lista. En el modo de lista, cada fila corresponde a un trimestre, así que el año entero se puede revisar de un vistazo. |
+<img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="Objetivos de vida definidos para cada rango de edad" width="424">
 
-| <img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="Dividir un objetivo anual en objetivos trimestrales" width="380"> | <img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="Arrastrar un objetivo de vida para crear un objetivo anual" width="380"> |
-| --- | --- |
-| Un objetivo anual se puede dividir en objetivos trimestrales sin volver a escribirlo. Los objetivos trimestrales heredan el objetivo superior y el progreso se acumula hasta el año. | Arrastrar un objetivo de vida sobre un año crea un objetivo anual o, si ya existe, vincula el año con ese objetivo. |
+En la vista de Plan de vida defines un objetivo de vida para cada rango de edad. Esos objetivos de vida son el punto de partida del plan anual y se pueden arrastrar directamente sobre un año.
 
-| <img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="Vista mensual en modo de lista" width="380"> | <img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="Dividir un objetivo mensual en tareas semanales" width="380"> |
-| --- | --- |
-| La vista mensual funciona del mismo modo: el modo de lista muestra cada semana del mes y las tareas planificadas para ella. | Un objetivo mensual se puede dividir en tareas semanales. Esas tareas se convierten en las candidatas que Mi día sugiere al comenzar la semana. |
+<img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="Vista anual en modo de lista" width="424">
 
-<img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="Arrastrar un objetivo trimestral para crear un objetivo mensual" width="380">
+La vista anual alterna entre un diseño de tarjetas y uno de lista. En el modo de lista, cada fila corresponde a un trimestre, así que el año entero se puede revisar de un vistazo.
+
+<img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="Dividir un objetivo anual en objetivos trimestrales" width="424">
+
+Un objetivo anual se puede dividir en objetivos trimestrales sin volver a escribirlo. Los objetivos trimestrales heredan el objetivo superior y el progreso se acumula hasta el año.
+
+<img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="Arrastrar un objetivo de vida para crear un objetivo anual" width="424">
+
+Arrastrar un objetivo de vida sobre un año crea un objetivo anual o, si ya existe, vincula el año con ese objetivo.
+
+<img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="Vista mensual en modo de lista" width="424">
+
+La vista mensual funciona del mismo modo: el modo de lista muestra cada semana del mes y las tareas planificadas para ella.
+
+<img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="Dividir un objetivo mensual en tareas semanales" width="424">
+
+Un objetivo mensual se puede dividir en tareas semanales. Esas tareas se convierten en las candidatas que Mi día sugiere al comenzar la semana.
+
+<img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="Arrastrar un objetivo trimestral para crear un objetivo mensual" width="424">
 
 Arrastrar un objetivo trimestral sobre un mes crea o vincula el objetivo mensual de ese mes, de modo que la cadena desde el objetivo de vida hasta la semana permanece conectada.
 
@@ -45,37 +57,45 @@ Arrastrar un objetivo trimestral sobre un mes crea o vincula el objetivo mensual
 
 Mi día es la superficie de trabajo para hoy. Muestra las tareas programadas para el día actual y te permite añadir más sin salir de la vista.
 
-| <img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="Mi día con tareas en franjas horarias" width="380"> | <img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="Añadir tareas semanales a Mi día" width="380"> |
-| --- | --- |
-| Las tareas se agrupan por hora, de modo que el día se lee como una agenda y no como una lista sin ordenar. Las tareas pendientes se pueden posponer, reprogramar o completar en el mismo lugar. | El botón de sugerencias propone tareas a partir de los objetivos de esta semana, según el trabajo pendiente y las reglas locales. Las sugerencias son una vista previa: no se crea nada hasta que las añades, y cada sugerencia añadida se convierte en una tarea normal vinculada a su objetivo semanal. |
+<img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="Mi día con tareas en franjas horarias" width="424">
+
+Las tareas se agrupan por hora, de modo que el día se lee como una agenda y no como una lista sin ordenar. Las tareas pendientes se pueden posponer, reprogramar o completar en el mismo lugar.
+
+<img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="Añadir tareas semanales a Mi día" width="424">
+
+El botón de sugerencias propone tareas a partir de los objetivos de esta semana, según el trabajo pendiente y las reglas locales. Las sugerencias son una vista previa: no se crea nada hasta que las añades, y cada sugerencia añadida se convierte en una tarea normal vinculada a su objetivo semanal.
 
 ### Agenda
 
 La vista de agenda muestra las tareas en una línea de tiempo para un solo día, la semana actual o el mes actual.
 
-| <img src="docs/images/readme/en/schedule-day-timeline.png" alt="Línea de tiempo del día" width="380"> | <img src="docs/images/readme/en/schedule-week-timeline.png" alt="Línea de tiempo de la semana" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/schedule-day-timeline.png" alt="Línea de tiempo del día" width="424">
 
-<img src="docs/images/readme/en/schedule-month-timeline.png" alt="Línea de tiempo del mes" width="380">
+<img src="docs/images/readme/en/schedule-week-timeline.png" alt="Línea de tiempo de la semana" width="424">
+
+<img src="docs/images/readme/en/schedule-month-timeline.png" alt="Línea de tiempo del mes" width="424">
 
 Los bloques de tiempo se pueden arrastrar a otra hora o estirar para cambiar su duración. Ambas acciones actualizan la hora de la tarea en lugar de crear una copia.
 
-| <img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="Arrastrar un bloque de tiempo para reprogramarlo" width="380"> | <img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="Estirar un bloque de tiempo para cambiar su duración" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="Arrastrar un bloque de tiempo para reprogramarlo" width="424">
+
+<img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="Estirar un bloque de tiempo para cambiar su duración" width="424">
 
 Cuando una tarea recurrente llena la línea de tiempo con duplicados, un ajuste permite ocultar las repeticiones para que la agenda siga siendo legible.
 
-<img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="Ocultar las tareas recurrentes duplicadas" width="380">
+<img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="Ocultar las tareas recurrentes duplicadas" width="424">
 
 ### Estadísticas
 
 Las revisiones están disponibles para un día, una semana, un mes y un año. Cada vista combina recuentos de tareas completadas, tendencias y distribución de etiquetas.
 
-| <img src="docs/images/readme/en/statistics-day.png" alt="Estadísticas diarias" width="380"> | <img src="docs/images/readme/en/statistics-week.png" alt="Estadísticas semanales" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/statistics-day.png" alt="Estadísticas diarias" width="424">
 
-| <img src="docs/images/readme/en/statistics-month.png" alt="Estadísticas mensuales" width="380"> | <img src="docs/images/readme/en/statistics-year.png" alt="Estadísticas anuales" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/statistics-week.png" alt="Estadísticas semanales" width="424">
+
+<img src="docs/images/readme/en/statistics-month.png" alt="Estadísticas mensuales" width="424">
+
+<img src="docs/images/readme/en/statistics-year.png" alt="Estadísticas anuales" width="424">
 
 Los mismos datos se pueden leer como mapa de calor, gráfico de líneas o desglose por etiqueta, lo que facilita comprobar si la semana se ajustó al plan.
 
@@ -83,18 +103,23 @@ Los mismos datos se pueden leer como mapa de calor, gráfico de líneas o desglo
 
 Las tareas se organizan en listas personalizadas. Una lista se puede renombrar, recibir un icono y etiquetar; las tareas creadas dentro de ella heredan esas etiquetas automáticamente.
 
-| <img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="Editar el nombre, el icono y las etiquetas de una lista" width="380"> | <img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="Las tareas heredan las etiquetas de la lista" width="380"> |
-| --- | --- |
+<img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="Editar el nombre, el icono y las etiquetas de una lista" width="424">
+
+<img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="Las tareas heredan las etiquetas de la lista" width="424">
 
 Las etiquetas también se pueden editar en la propia tarea, así que una misma tarea puede pertenecer a la vez a un proyecto, un contexto y una prioridad.
 
-<img src="docs/images/readme/en/tags-edit-task-tags.png" alt="Editar las etiquetas de una tarea" width="380">
+<img src="docs/images/readme/en/tags-edit-task-tags.png" alt="Editar las etiquetas de una tarea" width="424">
 
 ### Acciones rápidas y papelera
 
-| <img src="docs/images/readme/en/context-menu-quick-actions.png" alt="Menú contextual con acciones rápidas" width="380"> | <img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="Papelera para restaurar o eliminar tareas de forma definitiva" width="380"> |
-| --- | --- |
-| Al hacer clic derecho en una tarea se abren las acciones más frecuentes: programarla, cambiar su prioridad, duplicarla, moverla o completarla sin abrirla. | Las tareas eliminadas pasan primero a la papelera. Se pueden restaurar o eliminar de forma definitiva cuando ya no se necesitan. |
+Al hacer clic derecho en una tarea se abren las acciones más frecuentes: programarla, cambiar su prioridad, duplicarla, moverla o completarla sin abrirla.
+
+<img src="docs/images/readme/en/context-menu-quick-actions.png" alt="Menú contextual con acciones rápidas" width="424">
+
+Las tareas eliminadas pasan primero a la papelera. Se pueden restaurar o eliminar de forma definitiva cuando ya no se necesitan.
+
+<img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="Papelera para restaurar o eliminar tareas de forma definitiva" width="424">
 
 ## Instalación
 
