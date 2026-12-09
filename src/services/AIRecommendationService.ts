@@ -80,20 +80,34 @@ export class LocalAIProvider implements AIProvider {
     const date = context.date ?? toDateOnly(new Date());
     const selectedDate = new Date(date + "T12:00:00");
     const selectedWeek = getPeriodKeyForDate(selectedDate, "week");
-    const current = context.tasks.filter((task) => !task.isDeleted && !task.isCompleted);
+    // Recurrence templates are hidden placeholders: the visible instance already
+    // represents the task, so recommending the template duplicates it.
+    const current = context.tasks.filter((task) => !task.isDeleted && !task.isRecurrenceTemplate);
     const taskDate = (task: Task): string | null => task.dueDate ? extractLocalDate(task.dueDate) : task.startDate ? extractLocalDate(task.startDate) : null;
-    const existing = current.filter((task) => !task.planKind && taskDate(task) === date);
+    // Mirror the My Day filter in TodoView: ordinary tasks scheduled on the
+    // selected day plus weekly goals that were given a date (scheduled week plans).
+    const isScheduledWeekPlan = (task: Task): boolean => task.planKind === "week" && !!(task.startDate || task.dueDate);
+    const isInMyDay = (task: Task): boolean => (!task.planKind || isScheduledWeekPlan(task)) && taskDate(task) === date;
+    const myDayTasks = current.filter(isInMyDay);
+    const existing = myDayTasks.filter((task) => !task.isCompleted);
     const capacity = CAPACITY[context.intensity];
     let used = existing.reduce((sum, task) => sum + estimateDuration(task), 0);
     const result: AIRecommendation[] = [];
+    // A completed task still occupies the day: never suggest its twin again.
+    const myDayTitles = myDayTasks.map((task) => task.title);
+    const clashesWithMyDay = (title: string): boolean => myDayTitles.some((existingTitle) => isSimilar(existingTitle, title));
     const weeklyGoals = current.filter((task) =>
+      !task.isCompleted &&
       task.planKind === "week" &&
       task.planPeriodKey === selectedWeek &&
       task.status === "active" &&
-      !existing.some((dailyTask) => isSimilar(dailyTask.title, task.title)),
+      // A weekly goal that already carries a date is already scheduled.
+      !task.startDate &&
+      !task.dueDate &&
+      !clashesWithMyDay(task.title),
     );
     const ordinaryTasks = current.filter((task) =>
-      !task.planKind && taskDate(task) !== date,
+      !task.isCompleted && !task.planKind && taskDate(task) !== date && !clashesWithMyDay(task.title),
     );
     const sorted = [...weeklyGoals, ...ordinaryTasks]
       .sort((a, b) => {
@@ -105,8 +119,11 @@ export class LocalAIProvider implements AIProvider {
         const bd = b.dueDate ? extractLocalDate(b.dueDate) : "9999-99-99";
         return ad.localeCompare(bd);
       });
+    // Weekly goals and backlog tasks can share a title; never show it twice.
+    const pickedTitles: string[] = [];
     for (const task of sorted) {
       if (result.length >= 10) break;
+      if (pickedTitles.some((picked) => normalize(picked) === normalize(task.title))) continue;
       const duration = estimateDuration(task);
       const segmentCount = Math.max(1, Math.ceil(duration / 90));
       const exceedsCapacity = used + Math.min(duration, 90) > capacity;
@@ -132,6 +149,7 @@ export class LocalAIProvider implements AIProvider {
         });
       }
       used += Math.min(duration, 90);
+      pickedTitles.push(task.title);
     }
     return result;
   }

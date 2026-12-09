@@ -6,13 +6,12 @@ const DATE = "2026-11-11";
 const WEEK = "2026-W46";
 
 describe("daily AI recommendations", () => {
-  it("offers this week's plan as a regular daily task, even when its goal date is today and capacity is full", async () => {
+  it("offers this week's unscheduled plan as a regular daily task, even when capacity is full", async () => {
     const weeklyGoal = createTask({
       id: "weekly-goal",
       title: "Weekly goal",
       planKind: "week",
       planPeriodKey: WEEK,
-      dueDate: DATE + "T23:30:00",
     });
     const scheduledTasks = Array.from({ length: 4 }, (_, index) => createTask({
       id: `daily-${index}`,
@@ -80,6 +79,76 @@ describe("daily AI recommendations", () => {
     });
 
     expect(recommendations).toEqual([]);
+  });
+
+  it("does not recommend a weekly goal that is already scheduled into My Day", async () => {
+    const weeklyGoal = createTask({
+      id: "scheduled-weekly-goal",
+      title: "Weekly goal",
+      planKind: "week",
+      planPeriodKey: WEEK,
+      startDate: DATE + "T09:00:00",
+      dueDate: DATE + "T10:00:00",
+    });
+    const provider = new LocalAIProvider();
+
+    const recommendations = await provider.recommendMyDay({
+      tasks: [weeklyGoal],
+      date: DATE,
+      intensity: "balanced",
+    });
+
+    expect(recommendations).toEqual([]);
+  });
+
+  it("does not recommend a recurrence template when its instance is already in My Day", async () => {
+    const template = createTask({
+      id: "recurrence-template",
+      title: "阅读30min",
+      recurrence: "daily",
+      recurrenceGroupId: "recurrence-group",
+      isRecurrenceTemplate: true,
+      isRecurrenceSource: true,
+      dueDate: DATE + "T23:30:00",
+    });
+    const instance = createTask({
+      id: "recurrence-instance",
+      title: "阅读30min",
+      recurrence: "daily",
+      recurrenceGroupId: "recurrence-group",
+      dueDate: DATE + "T23:30:00",
+    });
+    const provider = new LocalAIProvider();
+
+    const recommendations = await provider.recommendMyDay({
+      tasks: [template, instance],
+      date: DATE,
+      intensity: "balanced",
+    });
+
+    expect(recommendations).toEqual([]);
+  });
+
+  it("does not offer the same title twice when a weekly goal and a backlog task share it", async () => {
+    const weeklyGoal = createTask({
+      id: "weekly-goal",
+      title: "Write report",
+      planKind: "week",
+      planPeriodKey: WEEK,
+    });
+    const backlogTask = createTask({
+      id: "backlog-task",
+      title: "Write report",
+    });
+    const provider = new LocalAIProvider();
+
+    const recommendations = await provider.recommendMyDay({
+      tasks: [weeklyGoal, backlogTask],
+      date: DATE,
+      intensity: "balanced",
+    });
+
+    expect(recommendations.filter((item) => item.title === "Write report")).toHaveLength(1);
   });
 
   it("returns up to ten daily recommendation cards", async () => {
