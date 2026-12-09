@@ -1,4 +1,4 @@
-import { Notice, setIcon } from "obsidian";
+import { setIcon } from "obsidian";
 import type { TodoPluginLike } from "./TodoView";
 import type { AIRecommendation } from "../services/AIRecommendationService";
 import { systemTagName, t } from "../i18n";
@@ -8,9 +8,7 @@ export class AIRecommendationView {
   private plugin: TodoPluginLike;
   private root: HTMLElement;
   private onClose?: () => void;
-  private onRefresh?: () => Promise<AIRecommendation[]>;
   private onAccept?: (item: AIRecommendation) => Promise<void>;
-  private refreshVersion = 0;
   private active = false;
 
   constructor(plugin: TodoPluginLike, root: HTMLElement, onClose?: () => void) {
@@ -23,19 +21,10 @@ export class AIRecommendationView {
     this.root = root;
   }
 
-  open(items: AIRecommendation[], onRefresh: () => Promise<AIRecommendation[]>, onAccept: (item: AIRecommendation) => Promise<void>): void {
+  open(items: AIRecommendation[], onAccept: (item: AIRecommendation) => Promise<void>): void {
     this.active = true;
-    this.onRefresh = onRefresh;
     this.onAccept = onAccept;
     this.render(items);
-  }
-
-  async refresh(): Promise<void> {
-    if (!this.active || !this.onRefresh || !this.onAccept) return;
-    const onRefresh = this.onRefresh;
-    const version = ++this.refreshVersion;
-    const items = await onRefresh();
-    if (this.active && this.onRefresh === onRefresh && version === this.refreshVersion) this.render(items);
   }
 
   private render(items: AIRecommendation[]): void {
@@ -56,32 +45,10 @@ export class AIRecommendationView {
     } else {
       for (const item of items) this.renderCard(list, item, items, onAccept);
     }
-
-    const bottom = this.root.createDiv({ cls: "todo-detail-bottom todo-ai-refresh-bar" });
-    const refresh = bottom.createDiv({ cls: "todo-detail-delete todo-ai-refresh-button" });
-    setIcon(refresh, "refresh-cw");
-    refresh.title = t("刷新推荐");
-    refresh.setAttribute("aria-label", t("刷新推荐"));
-    refresh.addEventListener("click", () => { runAsyncAction((async () => {
-      if (refresh.getAttribute("aria-busy") === "true") return;
-      refresh.setAttribute("aria-busy", "true");
-      refresh.toggleClass("is-loading", true);
-      try {
-        await this.refresh();
-      } catch (error) {
-        console.error("Failed to refresh AI recommendations:", error);
-        new Notice(t("推荐生成失败，请稍后重试"));
-      } finally {
-        refresh.setAttribute("aria-busy", "false");
-        refresh.toggleClass("is-loading", false);
-      }
-    })(), "AIRecommendationView interaction"); });
   }
 
   close(): void {
     this.active = false;
-    this.refreshVersion++;
-    this.onRefresh = undefined;
     this.onAccept = undefined;
     this.root.empty();
     this.root.removeClass("todo-detail-active", "todo-ai-detail-panel");

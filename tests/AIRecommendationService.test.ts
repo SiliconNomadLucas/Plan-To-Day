@@ -151,7 +151,7 @@ describe("daily AI recommendations", () => {
     expect(recommendations.filter((item) => item.title === "Write report")).toHaveLength(1);
   });
 
-  it("returns up to ten daily recommendation cards", async () => {
+  it("returns every eligible card without a fixed count limit", async () => {
     const tasks = Array.from({ length: 12 }, (_, index) => createTask({
       id: `task-${index}`,
       title: `Email task ${index}`,
@@ -165,6 +165,6 @@ describe("daily AI recommendations", () => {
       intensity: "high",
     });
 
-    expect(recommendations).toHaveLength(10);
+    expect(recommendations).toHaveLength(12);
   });
 });

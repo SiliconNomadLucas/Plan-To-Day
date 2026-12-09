@@ -194,7 +194,27 @@ describe("external view refresh", () => {
     expect(h.plugin.taskService.update).not.toHaveBeenCalled();
   });
 
-  it("refreshes an open recommendation panel when the My Day date changes", async () => {
+  it("keeps a completed future recurrence instance visible in My Day", async () => {
+    const h = harness("myday");
+    Reflect.set(h.view, "myDayViewDate", "2026-11-20");
+    const instance = createTask({
+      id: "future-instance",
+      title: "运动30min",
+      recurrence: "daily",
+      recurrenceGroupId: "exercise-series",
+      dueDate: "2026-11-20T10:00:00",
+      isCompleted: true,
+    });
+    h.setTasks([instance]);
+
+    await Reflect.get(h.view, "renderTasks").call(h.view, "myday");
+
+    expect(h.renderRow).toHaveBeenCalledOnce();
+    expect(h.renderRow.mock.calls[0][1].id).toBe("future-instance");
+    expect(h.renderRow.mock.calls[0][1].isCompleted).toBe(true);
+  });
+
+  it("leaves an open recommendation panel unchanged when the My Day date changes", async () => {
     const h = harness("myday");
     const refresh = vi.fn(async () => undefined);
     Reflect.set(h.view, "aiView", { isOpen: () => true, refresh });
@@ -207,7 +227,7 @@ describe("external view refresh", () => {
     await next!.triggerAsync("click");
 
     expect(Reflect.get(h.view, "myDayViewDate")).toBe("2026-11-21");
-    expect(refresh).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it.each(["schedule", "review", "trash"] as const)("refreshes %s without resetting date or showing quick input", async (nav) => {

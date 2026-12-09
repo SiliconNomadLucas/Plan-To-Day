@@ -4266,6 +4266,9 @@
 .todo-dp-day.is-selected .todo-dp-lunar{color:var(--text-on-accent);opacity:.8}
 
 /* === My Day Navigation === */
+.todo-task-list.todo-myday-active{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding-top:0}
+.todo-myday-header{flex:0 0 auto;position:relative;z-index:2;background:var(--background-primary)}
+.todo-myday-content{flex:1 1 auto;min-height:0;overflow-y:auto;padding:8px 0 0 0}
 .todo-myday-nav{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid var(--background-modifier-border)}
 .todo-myday-nav-btn{background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:12px;padding:2px 6px;border-radius:var(--radius-s)}
 .todo-myday-nav-btn:hover{background:var(--background-modifier-hover);color:var(--text-normal)}

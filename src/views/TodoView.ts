@@ -773,11 +773,11 @@ export class TodoView extends ItemView {
       const date = this.myDayViewDate || localTodayStr();
       return provider.recommendMyDay({ tasks: this.plugin.taskService.getAll(), date, intensity: this.plugin.settings.planningIntensity });
     };
-    this.aiView.open([], generate, accept);
+    this.aiView.open([], accept);
     try {
       const items = await generate();
       if (this.aiView.isOpen() && this.plugin.settings.activeViewNav === "myday" && !this.plugin.settings.selectedListId) {
-        this.aiView.open(items, generate, accept);
+        this.aiView.open(items, accept);
       }
     } catch (error) {
       console.error(error);
@@ -1233,6 +1233,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       this.navEls["review"].addClass("active");
       this.taskListEl.removeClass("todo-trash-active");
       this.taskListEl.removeClass("todo-schedule-active");
+      this.taskListEl.removeClass("todo-myday-active");
       this.taskListEl.addClass("todo-review-active");
       this.taskListEl.empty();
       this.renderReviewView();
@@ -1254,6 +1255,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       Object.entries(this.navEls).forEach(([, el]) => el.removeClass("active"));
       this.navEls["schedule"].addClass("active");
       this.taskListEl.removeClass("todo-trash-active");
+      this.taskListEl.removeClass("todo-myday-active");
       this.taskListEl.addClass("todo-schedule-active");
       this.taskListEl.empty();
       this.scheduleScrollTarget = "now";
@@ -1269,6 +1271,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
       Object.entries(this.navEls).forEach(([, el]) => el.removeClass("active"));
       this.taskListEl.addClass("todo-trash-active");
       this.taskListEl.removeClass("todo-schedule-active");
+      this.taskListEl.removeClass("todo-myday-active");
       this.taskListEl.empty();
       this.renderTrashView();
       this.updateHeaderInfo();
@@ -1301,6 +1304,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
     this.taskListEl.removeClass("todo-schedule-active");
     this.taskListEl.removeClass("todo-trash-active");
     this.taskListEl.removeClass("todo-review-active");
+    this.taskListEl.removeClass("todo-myday-active");
     await this.plugin.saveSettings();
 
     if (this.planContainerEl) {
@@ -1329,7 +1333,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
     }
     this.closeDetail();
     this.reviewFilter = null;
-    this.taskListEl.removeClass("todo-schedule-active", "todo-trash-active", "todo-review-active");
+    this.taskListEl.removeClass("todo-schedule-active", "todo-trash-active", "todo-review-active", "todo-myday-active");
     this.quickContainerEl.removeClass("todo-is-hidden");
     // A regular list is outside plan mode. Clear both runtime and persisted
     // state so quick-create creates a normal task in the selected list.
@@ -1738,6 +1742,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
     this.sortBtnEl.toggleClass("todo-is-hidden", isMyDayView);
     this.taskListEl.removeClass("todo-goal-active");
     this.taskListEl.removeClass("todo-life-active");
+    this.taskListEl.removeClass("todo-myday-active");
     this.quickContainerEl.toggleClass("todo-is-hidden", this.plugin.settings.activeViewNav === "inbox");
     this.taskListEl.empty();
 
@@ -1760,12 +1765,17 @@ private async activateNav(nav: ViewNav): Promise<void> {
 
     // “我的一天”不使用全局状态筛选：它必须同时显示当天的进行中、已完成、搁置和放弃任务。
     // 其他任务视图继续沿用状态筛选设置。
-    tasks = view === "myday"
-      ? hideFutureRecurrenceInstances(tasks, localTodayStr())
-      : hideFutureRecurrenceInstances(
+    if (view === "myday") {
+      // My Day is already scoped to a single date, so the recurrence window must
+      // follow the viewed date: using today hid a future instance as soon as it
+      // was completed, because the completed instance is no longer "next pending".
+      tasks = hideFutureRecurrenceInstances(tasks, this.myDayViewDate || localTodayStr());
+    } else {
+      tasks = hideFutureRecurrenceInstances(
         filterTasksByStatus(tasks, this.plugin.settings.taskFilterStatus || "active", localTodayStr()),
         localTodayStr(),
       );
+    }
 
     const currentView = this.plugin.settings.selectedListId ? "list" : this.plugin.settings.activeViewNav;
 
@@ -1923,9 +1933,13 @@ private async activateNav(nav: ViewNav): Promise<void> {
   }
 
 private async renderMyDayGroups(tasks: Task[]): Promise<void> {
+    this.taskListEl.addClass("todo-myday-active");
 
+    // The date bar lives outside the scrolling area so it stays visible no matter
+    // how far the task groups are scrolled.
+    const headerEl = this.taskListEl.createDiv({ cls: "todo-myday-header" });
     // My Day navigation header
-    const navHeader = this.taskListEl.createDiv({ cls: "todo-myday-nav" });
+    const navHeader = headerEl.createDiv({ cls: "todo-myday-nav" });
     const prevBtn = navHeader.createEl("button", { cls: "todo-myday-nav-btn", text: "\u25c0" });
     const dateLabel = navHeader.createSpan({ cls: "todo-myday-nav-title" });
     const nextBtn = navHeader.createEl("button", { cls: "todo-myday-nav-btn", text: "\u25b6" });
@@ -1941,18 +1955,12 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     };
     updateMyDayTitle();
 
+    const contentEl = this.taskListEl.createDiv({ cls: "todo-myday-content" });
+
     const refreshMyDay = async () => {
       this.taskListEl.empty();
       const newTasks = this.plugin.taskService.getAll().filter((t) => this.getTaskMyDayDate(t) === (this.myDayViewDate || localTodayStr()) && !t.isDeleted && !t.isRecurrenceTemplate);
       await this.renderMyDayGroups(newTasks);
-      if (this.aiView?.isOpen()) {
-        try {
-          await this.aiView.refresh();
-        } catch (error) {
-          console.error("Failed to refresh recommendations after changing My Day date:", error);
-          new Notice(t("推荐生成失败，请稍后重试"));
-        }
-      }
     };
 
     prevBtn.addEventListener("click", () => { runAsyncAction((async () => {
@@ -1976,6 +1984,12 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
 
     const sorted = sortTasks(tasks, this.plugin.settings.sortConfig);
 
+    if (!sorted.length) {
+      this.renderEmptyState("myday", contentEl);
+      localizeDom(this.taskListEl);
+      return;
+    }
+
     MYDAY_GROUPS.forEach(({ key, label }) => {
       const groupTasks = sorted.filter((task) => (
         task.startDate || task.dueDate ? getMyDayGroupFromTime(task.startDate, task.dueDate) : task.myDayGroup || "allday"
@@ -1983,10 +1997,10 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const incomplete = groupTasks.filter((t) => !t.isCompleted);
       const completed = groupTasks.filter((t) => t.isCompleted);
 
-      const groupEl = this.taskListEl.createDiv({ cls: "todo-myday-group" });
-      const headerEl = groupEl.createDiv({ cls: "todo-myday-group-header" });
-      headerEl.createSpan({ cls: "todo-myday-group-label", text: t(label) });
-      headerEl.createSpan({ cls: "todo-myday-group-count", text: `${incomplete.length}` });
+      const groupEl = contentEl.createDiv({ cls: "todo-myday-group" });
+      const groupHeaderEl = groupEl.createDiv({ cls: "todo-myday-group-header" });
+      groupHeaderEl.createSpan({ cls: "todo-myday-group-label", text: t(label) });
+      groupHeaderEl.createSpan({ cls: "todo-myday-group-count", text: `${incomplete.length}` });
 
       const listEl = groupEl.createDiv({ cls: "todo-myday-group-list" });
       incomplete.forEach((task) => this.renderTaskRow(listEl, task, "myday"));
@@ -2152,8 +2166,8 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
   }
 
   
-  private renderEmptyState(view: "myday" | "all" | "inbox" | "trash" | "list" | "plan" | "schedule" | "review"): void {
-    const empty = this.taskListEl.createDiv({ cls: "todo-empty-state todo-guide" });
+  private renderEmptyState(view: "myday" | "all" | "inbox" | "trash" | "list" | "plan" | "schedule" | "review", container: HTMLElement = this.taskListEl): void {
+    const empty = container.createDiv({ cls: "todo-empty-state todo-guide" });
 
     if (view === "myday") {
       empty.createDiv({ cls: "todo-empty-title", text: t("今天还没有安排") });
@@ -2387,6 +2401,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     this.taskListEl.removeClass("todo-review-active");
     this.taskListEl.removeClass("todo-schedule-active");
     this.taskListEl.removeClass("todo-trash-active");
+    this.taskListEl.removeClass("todo-myday-active");
     this.plugin.settings.activeViewNav = "plan";
     this.plugin.settings.selectedListId = null;
     this.plugin.settings.selectedQuadrant = null;

@@ -122,15 +122,13 @@ export class LocalAIProvider implements AIProvider {
     // Weekly goals and backlog tasks can share a title; never show it twice.
     const pickedTitles: string[] = [];
     for (const task of sorted) {
-      if (result.length >= 10) break;
       if (pickedTitles.some((picked) => normalize(picked) === normalize(task.title))) continue;
       const duration = estimateDuration(task);
       const segmentCount = Math.max(1, Math.ceil(duration / 90));
       const exceedsCapacity = used + Math.min(duration, 90) > capacity;
       const isWeeklyGoal = task.planKind === "week";
-      if (exceedsCapacity && !isWeeklyGoal) continue;
       const group = groupForTitle(task.title);
-      for (let segment = 0; segment < segmentCount && result.length < 10; segment++) {
+      for (let segment = 0; segment < segmentCount; segment++) {
         const segmentDate = addDays(date, segment);
         const segmentMinutes = Math.min(90, duration - segment * 90);
         const title = segmentCount > 1 ? `${task.title} · ${segment + 1}/${segmentCount}` : task.title;
