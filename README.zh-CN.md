@@ -182,6 +182,10 @@ src/
 
 核心任务管理、计划视图、日程视图、复盘统计、回收站、重复任务、移动端侧栏和本地待办事项推荐已经实现，项目仍处于持续完善阶段。
 
+## 贡献者
+
+- 西班牙语界面：[@jabreto](https://github.com/jabreto)，感谢其在 [#2](https://github.com/SiliconNomadLucas/Plan-To-Day/pull/2) 中的细致工作。
+
 ## 许可证
 
 本项目使用 [MIT License](LICENSE)。

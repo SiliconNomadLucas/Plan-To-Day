@@ -51,6 +51,10 @@ Source layout: `src/models/` for data models, `src/services/` for persistence an
 
 Do not retag or replace an existing public release to publish new code.
 
+## Credits
+
+- Spanish interface: [@jabreto](https://github.com/jabreto) in [#2](https://github.com/SiliconNomadLucas/Plan-To-Day/pull/2). Thanks for the careful localization work.
+
 ## License
 
 [MIT](LICENSE). Maintained by [SiliconNomadLucas](https://github.com/SiliconNomadLucas). [Source repository](https://github.com/SiliconNomadLucas/Obsidian-Todo).
