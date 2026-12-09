@@ -172,7 +172,11 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
       if (value !== "DEBUG" && value !== "INFO" && value !== "WARN" && value !== "ERROR") return;
       settings.logLevel = value;
       logger.setLevel(LogLevel[value]);
-    } else if (key === "todoFolder" || key === "defaultListName") {
+    } else if (key === "todoFolder") {
+      if (typeof value !== "string") return;
+      await this.applyDataFolder(value);
+      return;
+    } else if (key === "defaultListName") {
       if (typeof value !== "string") return;
       settings[key] = value;
     } else if (key === "autoOpenOnStartup" || key === "showLunarCalendar" || key === "showDailyRecurringInDaySchedule" || key === "showDailyRecurringInWeekSchedule" || key === "showDailyRecurringInMonthSchedule") {
@@ -201,6 +205,12 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
     setLanguage(language);
     await this.plugin.saveSettings();
     await this.plugin.refreshLanguage();
+    this.refreshSettings();
+  }
+
+  /** Switching the folder reloads the data right away, so the new path is usable immediately. */
+  private async applyDataFolder(value: string): Promise<void> {
+    await this.plugin.changeDataFolder(value);
     this.refreshSettings();
   }
 
@@ -267,16 +277,16 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
     this.settingGroup(containerEl, t("基本设置"), t("插件核心配置"), (group) => {
       new Setting(group)
         .setName(t("数据存储文件夹"))
-        .setDesc(t("任务数据文件存储在 Vault 中的文件夹路径"))
-        .addText((text) =>
+        .setDesc(t("任务数据文件存储在 Vault 中的文件夹路径，修改后立即切换并重载数据"))
+        .addText((text) => {
           text
             .setPlaceholder("todo")
-            .setValue(this.plugin.settings.todoFolder)
-            .onChange(async (value) => {
-              this.plugin.settings.todoFolder = value;
-              await this.plugin.saveSettings();
-            })
-        );
+            .setValue(this.plugin.settings.todoFolder);
+          // Commit on blur/Enter: switching while typing would create half-typed folders.
+          text.inputEl.addEventListener("change", () => {
+            runAsyncAction(this.applyDataFolder(text.inputEl.value), "data folder change");
+          });
+        });
 
       new Setting(group)
         .setName(t("默认列表名称"))

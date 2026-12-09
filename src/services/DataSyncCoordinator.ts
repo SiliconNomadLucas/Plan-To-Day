@@ -7,7 +7,7 @@ const DEBOUNCE_MS = 500;
 const RETRY_DELAYS_MS = [500, 1000, 2000];
 
 export class DataSyncCoordinator extends Component {
-  private readonly dataFolder: string;
+  private dataFolder: string;
   private active = false;
   private generation = 0;
   private pauseDepth = 0;
@@ -27,6 +27,15 @@ export class DataSyncCoordinator extends Component {
   ) {
     super();
     this.dataFolder = normalizePath(folder);
+  }
+
+  /** Follows a data folder that was changed from settings; pending reloads belong to the old folder. */
+  setFolder(folder: string): void {
+    const next = normalizePath(folder);
+    if (next === this.dataFolder) return;
+    this.dataFolder = next;
+    this.pendingFiles.clear();
+    this.requestReload();
   }
 
   onload(): void {

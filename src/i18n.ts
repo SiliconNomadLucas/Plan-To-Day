@@ -321,6 +321,17 @@ const translations: Record<string, string> = {
   "回到当前": "Back to current",
   "搜索标签...": "Search tags...",
   "搜索任务...": "Search tasks...",
+  "数据文件夹路径不能为空。": "Data folder path cannot be empty.",
+  "新文件夹不能与当前数据文件夹互相嵌套。": "The new folder cannot be nested inside the current data folder.",
+  "数据迁移失败，已保留原文件夹。": "Migration failed. The original folder was kept.",
+  "数据文件夹切换失败，已恢复原路径。": "Could not switch the data folder. The previous path was restored.",
+  "新文件夹已有数据，原文件夹保留但不再写入。": "The new folder already has data; the old folder is kept but no longer written to.",
+  "该文件夹中还有其它文件，插件只会写入自己的数据文件。": "That folder has other files; the plugin only writes its own data files.",
+  "有未保存的改动未能写入原文件夹，已取消切换。": "Unsaved changes could not be written to the current folder, so the switch was cancelled.",
+  "目标文件夹里有其它文件，但没有 Plan to Day 数据。切换后将在这里新建空库，原文件夹不会被修改。确认继续？": "The target folder has other files but no Plan to Day data. Switching creates an empty database here and leaves the old folder untouched. Continue?",
+  "目标文件夹没有数据，原数据文件夹已不存在或为空。切换后将新建空库，请确认原数据文件是否已迁移到此位置。确认继续？": "The target folder has no data and the old data folder is missing or empty. Switching creates an empty database, so confirm the old data files were moved here. Continue?",
+  "原数据文件夹已不存在，还有未保存的改动。切换后将以目标文件夹的数据为准，这些改动会丢失。确认继续？": "The old data folder no longer exists and some edits are unsaved. After switching, the target folder's data wins and those edits are lost. Continue?",
+  "任务数据文件存储在 Vault 中的文件夹路径，修改后立即切换并重载数据": "Folder inside the Vault for the data files; changing it switches and reloads immediately",
 };
 
 let currentLanguage: TodoLanguage = "zh";
@@ -355,6 +366,16 @@ export function t(text: string): string {
   if (match) return `This will delete ${match[1]} incomplete instances while keeping completed ones. Continue?`;
   match = text.match(/^任务[「『](.+?)[」』]有 (\d+) 个子任务，删除后子任务也将被删除。确定继续？$/);
   if (match) return `Task "${match[1]}" has ${match[2]} child tasks, which will also be deleted. Continue?`;
+  match = text.match(/^数据文件夹已切换：(.+)$/);
+  if (match) return `Data folder switched to ${match[1]}`;
+  match = text.match(/^数据文件夹「(.+?)」不存在。若已手动迁移，请在设置中重新选择数据文件夹，否则新建任务会失败。$/);
+  if (match) {
+    return `Data folder "${match[1]}" does not exist. If you moved it manually, choose the new folder in settings; otherwise new tasks will fail.`;
+  }
+  if (text === "打开设置") return "Open settings";
+  if (text === "稍后") return "Later";
+  match = text.match(/^将把「(.+?)」的数据迁移到「(.+?)」，原文件夹会保留。确认继续？$/);
+  if (match) return `Move the data from "${match[1]}" to "${match[2]}"? The original folder is kept. Continue?`;
   return text;
 }
 

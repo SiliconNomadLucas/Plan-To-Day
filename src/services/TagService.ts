@@ -22,14 +22,18 @@ export class TagService extends PersistentJsonService {
 
   async init(): Promise<void> {
     await this.initializeStore<TagStore>(STORE_FILENAME, async (store) => {
+      let hasStore = false;
       if (store && store.tags) {
+        hasStore = true;
         this.tags = store.tags;
         logger.info("Loaded", this.tags.length, "tags");
       } else {
         this.tags = [];
         logger.info("No existing tags, starting fresh");
       }
-      await this.ensureDefaultTags();
+      // Writing default tags on load would create a missing data folder, so a store that does not
+      // exist yet is persisted by the first real save instead.
+      await this.ensureDefaultTags(hasStore);
       this.persistedTags = stableSerialize(this.tags);
       this.saveFailed = false;
     });
@@ -132,14 +136,14 @@ export class TagService extends PersistentJsonService {
     }
   }
 
-  private async ensureDefaultTags(): Promise<void> {
+  private async ensureDefaultTags(persist: boolean): Promise<void> {
     const hasDefaults = this.tags.some((t) => t.isDefault);
     if (!hasDefaults) {
-      for (const def of DEFAULT_DOMAIN_TAGS) {
-        const tag = createTag(def);
-        this.tags.push(tag);
-      }
-      await this.save();
+      DEFAULT_DOMAIN_TAGS.forEach((def, index) => {
+        // Stable ids keep task tag references valid before tags.json is first written.
+        this.tags.push(createTag({ ...def, id: `default-tag-${index}` }));
+      });
+      if (persist) await this.save();
       logger.info("Default domain tags created:", DEFAULT_DOMAIN_TAGS.length);
     }
   }

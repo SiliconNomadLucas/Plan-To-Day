@@ -1,4 +1,4 @@
-import { Notice, Plugin } from "obsidian";
+import { normalizePath, Notice, Plugin } from "obsidian";
 
 import {
   ObsidianTodoSettings,
@@ -21,12 +21,15 @@ import { TodoView, VIEW_TYPE_TODO } from "./src/views/TodoView";
 import { TodoNavView, VIEW_TYPE_TODO_NAV } from "./src/views/TodoNavView";
 import { TodoDetailSidebarView, VIEW_TYPE_TODO_DETAIL } from "./src/views/TodoDetailSidebarView";
 import { StatsService } from "./src/services/StatsService";
-import { setLanguage } from "./src/i18n";
+import { setLanguage, t } from "./src/i18n";
 import type { ViewNav } from "./src/views/TodoView";
 import type { PlanKind } from "./src/models/Task";
 import { OnboardingModal } from "./src/ui/OnboardingModal";
+import { ConfirmModal } from "./src/ui/TaskEditModals";
+import { inspectDataFolderSwitch, migrateDataFolder } from "./src/services/DataFolderMigration";
 import { loadLegacySettings } from "./src/utils/legacy-settings";
 import { isRecord } from "./src/utils/validation";
+import { openPluginSettings } from "./src/utils/obsidian-settings";
 
 export default class ObsidianTodoPlugin extends Plugin {
   settings: ObsidianTodoSettings;
@@ -45,21 +48,28 @@ export default class ObsidianTodoPlugin extends Plugin {
   private recurrenceRefreshInFlight = false;
   private freshInstall = false;
   private dataSyncCoordinator?: DataSyncCoordinator;
+  /** Folder the services actually read and write; settings.todoFolder only mirrors it. */
+  private dataFolder = "";
   private unloading = false;
 
   async onload(): Promise<void> {
     await this.loadSettings();
     setLanguage(this.settings.language);
+    this.dataFolder = normalizePath(this.settings.todoFolder.trim()) || DEFAULT_SETTINGS.todoFolder;
+    if (this.settings.todoFolder !== this.dataFolder) {
+      this.settings.todoFolder = this.dataFolder;
+      await this.saveSettings();
+    }
     logger.info("Plan to Day loaded");
 
-    this.listService = new ListService(this.app.vault, this.settings.todoFolder, this.settings.defaultListName);
-    this.recurrenceSeriesService = new RecurrenceSeriesService(this.app.vault, this.settings.todoFolder);
+    this.listService = new ListService(this.app.vault, this.dataFolder, this.settings.defaultListName);
+    this.recurrenceSeriesService = new RecurrenceSeriesService(this.app.vault, this.dataFolder);
     await this.recurrenceSeriesService.init();
-    this.tagService = new TagService(this.app.vault, this.settings.todoFolder);
+    this.tagService = new TagService(this.app.vault, this.dataFolder);
     await this.tagService.init();
     this.taskService = new TaskService(
       this.app.vault,
-      this.settings.todoFolder,
+      this.dataFolder,
       this.recurrenceSeriesService,
       () => new Notice("任务备份失败，本次保存仍会继续"),
       (tagId) => {
@@ -79,12 +89,12 @@ export default class ObsidianTodoPlugin extends Plugin {
         .finally(() => { this.recurrenceRefreshInFlight = false; });
     }, 60 * 60 * 1000));
     await this.listService.init();
-    this.groupService = new GroupService(this.app.vault, this.settings.todoFolder);
+    this.groupService = new GroupService(this.app.vault, this.dataFolder);
     await this.groupService.init();
     this.statsService = new StatsService(this.taskService, this.tagService, this.listService);
     this.dataSyncCoordinator = new DataSyncCoordinator(
       this.app.vault,
-      this.settings.todoFolder,
+      this.dataFolder,
       (files) => this.reloadSyncedData(files),
       () => this.refreshSyncedViews(),
       () => this.canRefreshSyncedViews(),
@@ -130,8 +140,33 @@ export default class ObsidianTodoPlugin extends Plugin {
       if (this.unloading) return;
       if (this.dataSyncCoordinator) this.addChild(this.dataSyncCoordinator);
       await this.openStartupViews();
-      if (this.shouldShowOnboarding()) this.openOnboarding();
+      if (this.shouldShowOnboarding()) {
+        this.openOnboarding();
+      } else {
+        void this.warnMissingDataFolder();
+      }
     });
+  }
+
+  /**
+   * A data folder that was moved by hand (or configured to a path that never existed) would only
+   * fail on the first write. Point the user at the settings tab instead.
+   */
+  private async warnMissingDataFolder(): Promise<void> {
+    if (this.freshInstall || this.settings.todoFolder === DEFAULT_SETTINGS.todoFolder) return;
+    if (this.app.vault.getAbstractFileByPath(this.dataFolder)) return;
+    try {
+      const openSettings = await new ConfirmModal(
+        this.app,
+        t(`数据文件夹「${this.dataFolder}」不存在。若已手动迁移，请在设置中重新选择数据文件夹，否则新建任务会失败。`),
+        t("打开设置"),
+        t("稍后"),
+        false,
+      ).openAndConfirm();
+      if (openSettings) openPluginSettings(this.app, this.manifest.id);
+    } catch (error) {
+      logger.error("Failed to warn about the missing data folder:", error);
+    }
   }
 
   private async openStartupViews(): Promise<void> {
@@ -170,7 +205,7 @@ export default class ObsidianTodoPlugin extends Plugin {
   }
 
   private async resetAllDataWhileSyncPaused(): Promise<void> {
-    const folder = this.settings.todoFolder;
+    const folder = this.dataFolder;
     const dataFiles = ["database.json", "lists.json", "tags.json", "groups.json", "recurrence-series.json"];
 
     // 1. 清空所有服务的文件缓存，防止后续 init() 读到缓存中的旧数据
@@ -213,6 +248,127 @@ export default class ObsidianTodoPlugin extends Plugin {
     await this.refreshView();
   }
   /** 刷新主视图：在已有视图上调 refreshAll，不销毁叶子 */
+  /**
+   * Switches the data folder at runtime. Views hold service references, so the services are
+   * re-pointed and re-initialized instead of being recreated.
+   */
+  async changeDataFolder(target: string): Promise<boolean> {
+    const raw = typeof target === "string" ? target.trim() : "";
+    if (!raw) {
+      new Notice(t("数据文件夹路径不能为空。"));
+      return false;
+    }
+    const next = normalizePath(raw);
+    const current = this.dataFolder;
+    if (next === current) {
+      this.settings.todoFolder = current;
+      return true;
+    }
+    if (next.startsWith(current + "/") || current.startsWith(next + "/")) {
+      new Notice(t("新文件夹不能与当前数据文件夹互相嵌套。"));
+      return false;
+    }
+
+    const decision = await inspectDataFolderSwitch(this.app.vault, current, next);
+    if (decision.kind === "migrate") {
+      const confirmed = await new ConfirmModal(
+        this.app,
+        "将把「" + current + "」的数据迁移到「" + next + "」，原文件夹会保留。确认继续？",
+      ).openAndConfirm();
+      if (!confirmed) return false;
+      try {
+        await migrateDataFolder(this.app.vault, current, next);
+      } catch (error) {
+        logger.error("Data folder migration failed:", error);
+        new Notice(t("数据迁移失败，已保留原文件夹。"));
+        return false;
+      }
+    } else if (decision.kind === "confirm") {
+      const confirmed = await new ConfirmModal(this.app, decision.message).openAndConfirm();
+      if (!confirmed) return false;
+    }
+
+    if (!(await this.applyDataFolder(next))) {
+      new Notice(t("数据文件夹切换失败，已恢复原路径。"));
+      return false;
+    }
+    if (decision.kind === "switch") {
+      if (decision.notice === "both-have-data") new Notice(t("新文件夹已有数据，原文件夹保留但不再写入。"));
+      else if (decision.notice === "unrelated-files") new Notice(t("该文件夹中还有其它文件，插件只会写入自己的数据文件。"));
+    }
+    new Notice(t("数据文件夹已切换：" + next));
+    return true;
+  }
+
+  /** Re-points every service at the new folder and reloads from disk, rolling back on failure. */
+  private async applyDataFolder(next: string): Promise<boolean> {
+    const previous = this.dataFolder;
+    const currentExists = await this.app.vault.adapter.exists(previous).catch(() => false);
+    if (currentExists && this.taskService.hasUnsavedChanges()) {
+      try {
+        await this.taskService.retrySave();
+      } catch (error) {
+        logger.error("Failed to flush tasks before switching data folder:", error);
+        new Notice(t("有未保存的改动未能写入原文件夹，已取消切换。"));
+        return false;
+      }
+    }
+    // Writes against a folder that no longer exists would recreate it in the vault root, and
+    // the pending edits could not be stored anywhere anyway; switching keeps disk as truth.
+    if (!currentExists && this.taskService.hasUnsavedChanges()) {
+      const confirmed = await new ConfirmModal(
+        this.app,
+        "原数据文件夹已不存在，还有未保存的改动。切换后将以目标文件夹的数据为准，这些改动会丢失。确认继续？",
+      ).openAndConfirm();
+      if (!confirmed) return false;
+    }
+
+    await this.dataSyncCoordinator?.pause();
+    try {
+      this.dataFolder = next;
+      this.repointServices(next);
+      await this.initializeDataServices();
+      this.settings.todoFolder = next;
+      await this.saveSettings();
+    } catch (error) {
+      logger.error("Failed to switch data folder:", error);
+      this.dataFolder = previous;
+      try {
+        this.repointServices(previous);
+        await this.initializeDataServices();
+      } catch (restoreError) {
+        logger.error("Failed to restore the previous data folder:", restoreError);
+        this.settings.todoFolder = previous;
+        this.dataSyncCoordinator?.resume();
+        return false;
+      }
+      this.settings.todoFolder = previous;
+      this.dataSyncCoordinator?.resume();
+      return false;
+    }
+    this.dataSyncCoordinator?.resume();
+    await this.refreshView();
+    return true;
+  }
+
+  private repointServices(folder: string): void {
+    this.taskService.setFolder(folder);
+    this.listService.setFolder(folder);
+    this.tagService.setFolder(folder);
+    this.groupService.setFolder(folder);
+    this.recurrenceSeriesService.setFolder(folder);
+    this.dataSyncCoordinator?.setFolder(folder);
+  }
+
+  /** Same order as onload: recurrence series and tags are read by task initialization. */
+  private async initializeDataServices(): Promise<void> {
+    await this.recurrenceSeriesService.init();
+    await this.tagService.init();
+    await this.taskService.init();
+    await this.listService.init();
+    await this.groupService.init();
+  }
+
   async refreshView(): Promise<void> {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_TODO);
     for (const leaf of leaves) {

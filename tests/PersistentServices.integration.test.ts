@@ -92,15 +92,22 @@ describe("persistent services", () => {
     expect(reloadedSeries.getAll()).toEqual([]);
   });
 
-  it("creates and persists the default list through the shared lifecycle", async () => {
+  it("creates defaults in memory without writing a folder that has no data yet", async () => {
     const lists = new ListService(vault as never, "todo", "Inbox");
-
-    expect(() => lists.getActive()).toThrow("ListService not initialized. Call init() first.");
-    await lists.init();
+    const tags = new TagService(vault as never, "todo");
+    await Promise.all([lists.init(), tags.init()]);
 
     expect(lists.getDefault()?.name).toBe("Inbox");
+    expect(lists.getDefault()?.id).toBe("default-list");
+    expect(tags.getAll()).toHaveLength(14);
+    expect(tags.getById("default-tag-0")?.isDefault).toBe(true);
+    expect(vault.adapter.files.has("todo/lists.json")).toBe(false);
+    expect(vault.adapter.files.has("todo/tags.json")).toBe(false);
+    expect(vault.folders.has("todo")).toBe(false);
+
+    await lists.create({ id: "extra", name: "Extra" });
     const stored = JSON.parse(vault.adapter.files.get("todo/lists.json")!);
-    expect(stored.data.lists).toHaveLength(1);
+    expect(stored.data.lists).toHaveLength(2);
     expect(stored.data.lists[0].isDefault).toBe(true);
   });
 

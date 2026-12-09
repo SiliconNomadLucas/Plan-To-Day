@@ -10,6 +10,8 @@ export interface ListStore {
 }
 
 const STORE_FILENAME = "lists.json";
+// Stable so tasks keep pointing at the default list even before lists.json exists.
+const DEFAULT_LIST_ID = "default-list";
 
 export class ListService extends PersistentJsonService {
   private lists: TodoList[] = [];
@@ -26,18 +28,22 @@ export class ListService extends PersistentJsonService {
 
   async init(): Promise<void> {
     await this.initializeStore<ListStore>(STORE_FILENAME, async (store) => {
+      let hasStore = false;
       if (store && store.lists) {
+        hasStore = true;
         this.lists = store.lists.map((list) => ({ ...list, tags: Array.isArray(list.tags) ? list.tags : [] }));
         logger.info("Loaded", this.lists.length, "lists");
       } else {
         this.lists = [];
         logger.info("No existing lists, starting fresh");
       }
-      await this.ensureDefaultList();
+      // Writing the default list on load would create a missing data folder, so a store that does
+      // not exist yet is persisted by the first real save instead.
+      await this.ensureDefaultList(hasStore);
       this.persistedLists = stableSerialize(this.lists);
       this.saveFailed = false;
     });
-  }
+  }
   hasUnsavedChanges(): boolean {
     this.ensureLoaded();
     return this.saveFailed || stableSerialize(this.lists) !== this.persistedLists;
@@ -110,7 +116,7 @@ export class ListService extends PersistentJsonService {
   
   async rename(id: string, newName: string): Promise<TodoList | null> {
     return this.update(id, { name: newName });
-  }
+  }
 
   
   async delete(id: string): Promise<boolean> {
@@ -160,15 +166,16 @@ export class ListService extends PersistentJsonService {
   }
 
   
-  private async ensureDefaultList(): Promise<void> {
+  private async ensureDefaultList(persist: boolean): Promise<void> {
     const hasDefault = this.lists.some((l) => l.isDefault);
     if (!hasDefault) {
       const defaultList = createList({
+        id: DEFAULT_LIST_ID,
         name: this.defaultListName,
         isDefault: true,
       });
       this.lists.push(defaultList);
-      await this.save();
+      if (persist) await this.save();
       logger.info("Default list created:", defaultList.name);
     }
   }

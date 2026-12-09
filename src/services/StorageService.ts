@@ -1,7 +1,8 @@
-import { Vault, TFile } from "obsidian";
+import { normalizePath, Vault, TFile } from "obsidian";
 import type { StorageReadResult } from "../models/StorageReadResult";
 import { logger } from "../utils/logger";
 import { isRecord } from "../utils/validation";
+import { ensureFolderPath } from "../utils/vault-folders";
 
 export interface StorageMeta {
   
@@ -37,19 +38,26 @@ export class StorageService {
   
   constructor(vault: Vault, folder: string, backupRetentionDays = DEFAULT_BACKUP_RETENTION_DAYS) {
     this.vault = vault;
-    this.folder = folder;
+    this.folder = normalizePath(folder.trim());
     this.backupRetentionDays = Math.max(1, Math.floor(backupRetentionDays));
   }
 
   
   async init(): Promise<void> {
-    
-    await this.ensureFolder(this.folder);
-    await this.ensureFolder(this.folder + "/backups");
+    // Folders are created on first write: creating them here would bring back a data folder that
+    // was moved away from as soon as the plugin loads.
     logger.info("StorageService initialized, folder:", this.folder);
   }
 
   
+  /** Points every later read, write and backup at a new folder and drops stale cached data. */
+  setFolder(folder: string): void {
+    const normalized = normalizePath(folder.trim());
+    if (normalized === this.folder) return;
+    this.folder = normalized;
+    this.clearCache();
+  }
+
   async read<T>(filename: string): Promise<T | null> {
     const path = this.getPath(filename);
 
@@ -127,6 +135,9 @@ export class StorageService {
         };
         const content = JSON.stringify(file, null, 2);
 
+        // The folder may have been moved or removed since init(); recreate it before writing.
+        await this.ensureFolder(this.folder);
+
         if (await this.vault.adapter.exists(path)) {
           
           const existing = this.vault.getAbstractFileByPath(path);
@@ -191,9 +202,8 @@ export class StorageService {
 
   
   private async ensureFolder(path: string): Promise<void> {
-    if (!(await this.vault.adapter.exists(path))) {
-      await this.vault.createFolder(path);
-    }
+    // Paths like "a/b/c" may miss intermediate levels, so create them one by one.
+    await ensureFolderPath(this.vault, path);
   }
 
   private async createDailyBackup(filename: string): Promise<BackupResult> {
@@ -204,6 +214,8 @@ export class StorageService {
 
       const date = this.localDateString(new Date());
       const backupPath = `${backupFolder}/${date}_${filename}`;
+      // init() no longer pre-creates the backup folder, so create it on the first backup.
+      await ensureFolderPath(this.vault, backupFolder);
       let result: BackupResult = "already-exists";
       if (!(await this.vault.adapter.exists(backupPath))) {
         const raw = await this.vault.adapter.read(sourcePath);

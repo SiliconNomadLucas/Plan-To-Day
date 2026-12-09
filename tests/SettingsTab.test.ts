@@ -64,6 +64,20 @@ describe("settings tab compatibility", () => {
     expect(tab.getSettingDefinitions()[0]).toMatchObject({ heading: "Basic Settings" });
   });
 
+  it("switches the data folder through the plugin instead of writing the path directly", async () => {
+    setLanguage("zh");
+    const { tab, plugin } = createTab();
+    const changeDataFolder = vi.fn(async () => true);
+    (plugin as unknown as { changeDataFolder: typeof changeDataFolder }).changeDataFolder = changeDataFolder;
+    const update = vi.spyOn(tab, "update").mockImplementation(() => undefined);
+
+    await tab.setControlValue("todoFolder", " 05-系统/01-plan to day ");
+
+    expect(changeDataFolder).toHaveBeenCalledWith(" 05-系统/01-plan to day ");
+    expect(plugin.saveSettings).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledOnce();
+  });
+
   it("refreshes the imperative fallback when update is unavailable", async () => {
     const { tab } = createTab();
     Object.defineProperty(tab, "update", { value: undefined });

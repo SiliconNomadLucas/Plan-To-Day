@@ -139,6 +139,22 @@ describe("DataSyncCoordinator", () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it("follows a folder changed from settings instead of the stale path", async () => {
+    await startWatching();
+    coordinator.setFolder("05-系统/01-plan to day");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(reload).toHaveBeenCalledWith(SYNC_DATA_FILES);
+
+    reload.mockClear();
+    vault.emit("modify", "todo/database.json");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(reload).not.toHaveBeenCalled();
+
+    vault.emit("modify", "05-系统/01-plan to day/database.json");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(reload).toHaveBeenCalledWith(["database.json"]);
+  });
+
   it("ignores backup, conflict, unrelated and other service files", async () => {
     await startWatching();
     for (const path of [

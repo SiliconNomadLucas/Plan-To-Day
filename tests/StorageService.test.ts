@@ -8,8 +8,10 @@ class FakeAdapter {
   files = new Map<string, string>();
   failNextWrite = false;
 
+  constructor(private readonly folders: Set<string>) {}
+
   async exists(path: string): Promise<boolean> {
-    return this.files.has(path);
+    return this.files.has(path) || this.folders.has(path);
   }
 
   async read(path: string): Promise<string> {
@@ -42,8 +44,8 @@ class FakeAdapter {
 }
 
 class FakeVault {
-  adapter = new FakeAdapter();
   folders = new Set<string>();
+  adapter = new FakeAdapter(this.folders);
 
   async createFolder(path: string): Promise<void> {
     this.folders.add(path);
@@ -247,6 +249,32 @@ describe("StorageService", () => {
     ]);
     expect(JSON.parse(vault.adapter.files.get("todo/backups/2026-11-09_database.json")!).data)
       .toEqual({ value: "before" });
+  });
+
+  it("creates every missing level of a nested data folder before writing", async () => {
+    storage = new StorageService(vault as never, "05-系统/01-plan to day");
+    await storage.init();
+    expect(vault.folders.has("05-系统")).toBe(false);
+    await storage.write("database.json", { value: 1 });
+
+    expect(vault.folders.has("05-系统")).toBe(true);
+    expect(vault.folders.has("05-系统/01-plan to day")).toBe(true);
+    expect(vault.adapter.files.has("05-系统/01-plan to day/database.json")).toBe(true);
+
+    await storage.backup("database.json");
+    expect(vault.folders.has("05-系统/01-plan to day/backups")).toBe(true);
+  });
+
+  it("re-points an existing service at a new folder without being recreated", async () => {
+    await storage.write("database.json", { value: "old" });
+
+    storage.setFolder("05-系统/01-plan to day");
+    await storage.write("database.json", { value: "new" });
+
+    await expect(storage.read("database.json")).resolves.toEqual({ value: "new" });
+    expect(JSON.parse(vault.adapter.files.get("todo/database.json")!).data).toEqual({ value: "old" });
+    expect(JSON.parse(vault.adapter.files.get("05-系统/01-plan to day/database.json")!).data)
+      .toEqual({ value: "new" });
   });
 
   it("prunes old matching snapshots while leaving other backup files untouched", async () => {

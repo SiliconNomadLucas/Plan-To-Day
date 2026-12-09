@@ -11,6 +11,10 @@ export abstract class PersistentJsonService {
     this.storage = new StorageService(vault, folder);
   }
 
+  setFolder(folder: string): void {
+    this.storage.setFolder(folder);
+  }
+
   protected async initializeStore<T>(
     filename: string,
     initialize: (data: T | null) => void | Promise<void>,
