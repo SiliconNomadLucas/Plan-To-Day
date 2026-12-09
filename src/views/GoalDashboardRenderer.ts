@@ -395,8 +395,6 @@ export class GoalDashboardRenderer {
             const key = c.planPeriodKey && grouped.has(c.planPeriodKey) ? c.planPeriodKey : null;
             if (key) grouped.get(key)!.push({ task: c, completed: c.isCompleted });
           }
-          const KR_LIMIT = 50;
-          let krRendered = 0;
           const renderKRItem = (sk: string, it: { task: Task; completed: boolean }, goalId: string, k: "year" | "month") => {
             const krOverdue = !it.completed && !!it.task.dueDate && extractLocalDate(it.task.dueDate) < todayStr;
             const row = body.createDiv({ cls: "todo-goal-kr-item" + (it.completed ? " todo-goal-kr-done" : "") + (krOverdue ? " todo-goal-kr-overdue" : "") });
@@ -459,27 +457,9 @@ export class GoalDashboardRenderer {
               input.addEventListener("blur", () => { void save(); });
             });
             for (const it of items) {
-              if (krRendered < KR_LIMIT) { renderKRItem(sk, it, goal.id, kind); krRendered++; }
+              renderKRItem(sk, it, goal.id, kind);
             }
           }
-          const remaining = children.length - krRendered;
-          if (remaining > 0) {
-            const moreBtn = body.createEl("button", { cls: "todo-goal-kr-more", text: message("查看更多KR（{count}）", { count: remaining }) });
-            moreBtn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              let left = remaining;
-              for (const [sk, items] of grouped) {
-                for (const it of items) {
-                  if (left <= 0) break;
-                  renderKRItem(sk, it, goal.id, kind);
-                  left--;
-                }
-                if (left <= 0) break;
-              }
-              moreBtn.remove();
-            });
-          }
-
         }
         body.classList.toggle("todo-goal-card-body-collapsed", !collapsed);
         if (collapsed) this.expandedGoalIds.add(goal.id); else this.expandedGoalIds.delete(goal.id);

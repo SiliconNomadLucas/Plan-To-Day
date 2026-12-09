@@ -5,11 +5,24 @@ import { GoalDashboardRenderer } from "../src/views/GoalDashboardRenderer";
 import { LifePlanRenderer } from "../src/views/LifePlanRenderer";
 import { PlanGroupRenderer } from "../src/views/PlanGroupRenderer";
 import { Menu, TestElement } from "./mocks/obsidian";
+import { getSubPeriodKeysForParent } from "../src/utils/period";
 
 function byClass(root: TestElement, name: string): TestElement {
   const match = root.find((element) => element.className.split(/\s+/).includes(name));
   if (!match) throw new Error(`Missing ${name}`);
   return match;
+}
+
+function collectByClass(root: TestElement, name: string): TestElement[] {
+  const found: TestElement[] = [];
+  const visit = (element: TestElement) => {
+    for (const child of element.children) {
+      if (child.className.split(/\s+/).includes(name)) found.push(child);
+      visit(child);
+    }
+  };
+  visit(root);
+  return found;
 }
 
 describe("plan renderers", () => {
@@ -424,4 +437,117 @@ describe("plan renderers", () => {
     await menuItem?.trigger();
     expect(service.update).toHaveBeenCalledWith(monthGoal.id, { planPeriodKey: "2026-12" });
   });
+
+  it("expands a crowded month goal card without cutting off weekly tasks", async () => {
+    const weekKey = getSubPeriodKeysForParent("month", "2026-11")[0];
+    const goal = createTask({ id: "crowded-month", title: "November", planKind: "month", planPeriodKey: "2026-11" });
+    const children = Array.from({ length: 60 }, (_, index) => createTask({
+      id: `week-task-${index}`,
+      title: `Week task ${index}`,
+      parentId: goal.id,
+      planKind: "week",
+      planPeriodKey: weekKey,
+    }));
+    const tasks = [goal, ...children];
+    const service = {
+      getAll: () => tasks,
+      getChildrenOf: (parentId: string) => tasks.filter((task) => task.parentId === parentId),
+      getParentOf: () => undefined,
+      getByPlanKindAndPeriod: (kind: string, periodKey: string) =>
+        tasks.filter((task) => task.planKind === kind && task.planPeriodKey === periodKey),
+      create: vi.fn(async (fields: Partial<Task>) => createTask(fields)),
+      update: vi.fn(async () => undefined),
+      complete: vi.fn(async () => undefined),
+      uncomplete: vi.fn(async () => undefined),
+    };
+    const plugin = {
+      taskService: service,
+      tagService: { getAll: () => [] },
+      settings: { activeViewNav: "plan", goalViewMode: "card" },
+      saveSettings: vi.fn(async () => undefined),
+    } as unknown as TodoPluginLike;
+    const root = new TestElement();
+    const renderer = new GoalDashboardRenderer(plugin, new PlanGroupRenderer(service, {
+      renderTaskRow: () => undefined,
+      isMobile: () => false,
+      promptPlanCreate: async () => undefined,
+      onTaskCreated: async () => undefined,
+    }), {
+      getTaskListEl: () => root as unknown as HTMLDivElement,
+      getQuickContainerEl: () => new TestElement() as unknown as HTMLDivElement,
+      getActivePlanKind: () => "month",
+      isMobile: () => false,
+      openTask: async () => undefined,
+      promptPlanCreate: async () => undefined,
+      getWeekPlanMoveOptions: () => [],
+      refreshLists: async () => undefined,
+      confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
+    });
+    renderer.periodKey = "2026-11";
+    await renderer.renderGoalDashboard("month");
+    const card = root.find((element) => element.getAttribute("data-goal-id") === goal.id)!;
+    byClass(card, "todo-goal-expand-btn").trigger("click");
+    const krRows = collectByClass(card, "todo-goal-kr-item");
+    expect(krRows).toHaveLength(60);
+    expect(collectByClass(card, "todo-goal-kr-more")).toHaveLength(0);
+    expect(krRows.map((row) => byClass(row, "todo-goal-kr-title").textContent)).toContain("Week task 59");
+  });
+
+  it("expands a crowded year goal card without cutting off quarterly tasks", async () => {
+    const quarterKey = getSubPeriodKeysForParent("year", "2026")[0];
+    const goal = createTask({ id: "crowded-year", title: "2026", planKind: "year", planPeriodKey: "2026" });
+    const children = Array.from({ length: 60 }, (_, index) => createTask({
+      id: `quarter-task-${index}`,
+      title: `Quarter task ${index}`,
+      parentId: goal.id,
+      planKind: "quarter",
+      planPeriodKey: quarterKey,
+    }));
+    const tasks = [goal, ...children];
+    const service = {
+      getAll: () => tasks,
+      getChildrenOf: (parentId: string) => tasks.filter((task) => task.parentId === parentId),
+      getParentOf: () => undefined,
+      getByPlanKindAndPeriod: (kind: string, periodKey: string) =>
+        tasks.filter((task) => task.planKind === kind && task.planPeriodKey === periodKey),
+      create: vi.fn(async (fields: Partial<Task>) => createTask(fields)),
+      update: vi.fn(async () => undefined),
+      complete: vi.fn(async () => undefined),
+      uncomplete: vi.fn(async () => undefined),
+    };
+    const plugin = {
+      taskService: service,
+      tagService: { getAll: () => [] },
+      settings: { activeViewNav: "plan", goalViewMode: "card" },
+      saveSettings: vi.fn(async () => undefined),
+    } as unknown as TodoPluginLike;
+    const root = new TestElement();
+    const renderer = new GoalDashboardRenderer(plugin, new PlanGroupRenderer(service, {
+      renderTaskRow: () => undefined,
+      isMobile: () => false,
+      promptPlanCreate: async () => undefined,
+      onTaskCreated: async () => undefined,
+    }), {
+      getTaskListEl: () => root as unknown as HTMLDivElement,
+      getQuickContainerEl: () => new TestElement() as unknown as HTMLDivElement,
+      getActivePlanKind: () => "year",
+      isMobile: () => false,
+      openTask: async () => undefined,
+      promptPlanCreate: async () => undefined,
+      getWeekPlanMoveOptions: () => [],
+      refreshLists: async () => undefined,
+      confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
+    });
+    renderer.periodKey = "2026";
+    await renderer.renderGoalDashboard("year");
+    const card = root.find((element) => element.getAttribute("data-goal-id") === goal.id)!;
+    byClass(card, "todo-goal-expand-btn").trigger("click");
+    const krRows = collectByClass(card, "todo-goal-kr-item");
+    expect(krRows).toHaveLength(60);
+    expect(collectByClass(card, "todo-goal-kr-more")).toHaveLength(0);
+    expect(krRows.map((row) => byClass(row, "todo-goal-kr-title").textContent)).toContain("Quarter task 59");
+  });
+
 });
