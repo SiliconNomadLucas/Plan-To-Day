@@ -1,3 +1,4 @@
+import { formatSpanishDate, isSpanish, message } from "../i18n";
 import type { Task } from "../models/Task";
 import { getISOWeekNumber, getISOWeekYear } from "./period";
 
@@ -77,7 +78,7 @@ export function buildWeeklyReviewTrend(
   }
 
   return [...groups.values()].map((value) => ({
-    label: english ? `Week ${value.week}` : `第${value.week}周`,
+    label: isSpanish() ? message("第{week}周", { week: value.week }) : english ? `Week ${value.week}` : `第${value.week}周`,
     completed: value.completed,
     uncompleted: value.uncompleted,
   }));
@@ -98,7 +99,9 @@ export function buildMonthlyReviewTrend(
   }
 
   return totals.map((value, index) => ({
-    label: english
+    label: isSpanish()
+      ? formatSpanishDate(new Date(year, index, 1), { month: "short" })
+      : english
       ? new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date(year, index, 1))
       : `${index + 1}月`,
     ...value,

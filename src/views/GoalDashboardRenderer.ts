@@ -6,7 +6,7 @@ import { extractLocalDate } from "../utils/recurrence";
 import { currentPeriodKey, getParentPeriodKey, getSubPeriodKeysForParent, localTodayStr, subGroupLabel } from "../utils/period";
 import { shiftGoalPeriodKey, summarizeGoalPeriod, getLifeGoalsForYear } from "../utils/goal-dashboard";
 import { localizedPeriodLabel, localizedSubGroupLabel } from "../utils/plan-labels";
-import { isEnglish, localizeDom, systemTagName, t } from "../i18n";
+import { isEnglish, isSpanish, localizeDom, message, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
 interface GoalDashboardHost {
@@ -81,15 +81,15 @@ export class GoalDashboardRenderer {
     const goalContent = this.taskListEl.createDiv({ cls: "todo-goal-scroll-content" });
     const nav = stickyHeader.createDiv({ cls: "todo-goal-nav" });
     const prevBtn = nav.createEl("button", { cls: "todo-goal-nav-btn", text: "◀" });
-    prevBtn.setAttribute("aria-label", "上一周期");
-    const labelEl = nav.createSpan({ cls: "todo-goal-nav-label", text: kind === "year" ? periodKey + " 年" : periodKey });
+    prevBtn.setAttribute("aria-label", t("上一周期"));
+    const labelEl = nav.createSpan({ cls: "todo-goal-nav-label", text: kind === "year" && !isSpanish() ? periodKey + " 年" : periodKey });
     const nextBtn = nav.createEl("button", { cls: "todo-goal-nav-btn", text: "▶" });
-    nextBtn.setAttribute("aria-label", "下一周期");
-    const backBtn = nav.createEl("button", { cls: "todo-goal-nav-btn todo-goal-nav-back", text: kind === "year" ? "回到今年" : "回到本月" });
-    backBtn.setAttribute("aria-label", "回到当前");
+    nextBtn.setAttribute("aria-label", t("下一周期"));
+    const backBtn = nav.createEl("button", { cls: "todo-goal-nav-btn todo-goal-nav-back", text: kind === "year" ? t("回到今年") : t("回到本月") });
+    backBtn.setAttribute("aria-label", t("回到当前"));
 
     const updateLabel = () => {
-      labelEl.setText(kind === "year" ? (this.periodKey ?? "") + " 年" : (this.periodKey ?? ""));
+      labelEl.setText(kind === "year" && !isSpanish() ? (this.periodKey ?? "") + " 年" : (this.periodKey ?? ""));
       localizeDom(nav);
     };
     const shift = (delta: number) => {
@@ -118,7 +118,7 @@ export class GoalDashboardRenderer {
       const iconEl = top.createSpan({ cls: "todo-goal-stat-icon" });
       setIcon(iconEl, icon);
       top.createSpan({ cls: "todo-goal-stat-value", text: value });
-      card.createDiv({ cls: "todo-goal-stat-label", text: label });
+      card.createDiv({ cls: "todo-goal-stat-label", text: t(label) });
     };
     addStatCard("目标数", String(summary.total), "list-checks", "todo-goal-stat-total");
     addStatCard("已完成", String(summary.completed), "check-circle-2", "todo-goal-stat-completed");
@@ -316,7 +316,7 @@ export class GoalDashboardRenderer {
         else { await this.plugin.taskService.complete(goal.id); }
         this.refreshGoalCardAndStats(goal.id, kind);
       })(), "GoalDashboardRenderer interaction"); });
-      row1.createSpan({ cls: "todo-goal-card-title", text: goal.title });
+      row1.createSpan({ cls: "todo-goal-card-title", text: goal.title, attr: isSpanish() ? { "data-overdue": " (" + t("逾期") + ")" } : {} });
       if (!goal.isCompleted && goal.status !== "active") {
         const statusEl = row1.createSpan({ cls: "todo-goal-status-badge" + (goal.status === "shelved" ? " is-shelved" : " is-abandoned") });
         statusEl.setText(goal.status === "shelved" ? t("已搁置") : t("已放弃"));
@@ -335,7 +335,7 @@ export class GoalDashboardRenderer {
         if (parent) {
           const parentLabelMap: Record<string, string> = { life: "人生目标", year: "年度目标", quarter: "季度目标", month: "月度目标" };
           const parentLabel = parentLabelMap[parent.planKind ?? ""] ?? "上级目标";
-          right.createSpan({ cls: "todo-goal-card-parent-label", text: parentLabel + "：" + parent.title });
+          right.createSpan({ cls: "todo-goal-card-parent-label", text: (isSpanish() ? t(parentLabel) + ": " : parentLabel + "：") + parent.title });
         }
         if (goalTags.length > 0) {
           goalTags.forEach((tag, i) => {
@@ -362,11 +362,11 @@ export class GoalDashboardRenderer {
         barWrap.createSpan({ cls: "todo-goal-progress-text", text: pct + "%" });
       }
       row2.createSpan({ cls: "todo-goal-metric-item", text: total === 0 ? "KR 0/0" : "KR " + done + "/" + total });
-      if (overdue) row2.createSpan({ cls: "todo-goal-overdue-badge", text: "逾期" });
+      if (overdue) row2.createSpan({ cls: "todo-goal-overdue-badge", text: t("逾期") });
 
       // expand button (centered, full width)
       const expandBtn = card.createDiv({ cls: "todo-goal-expand-btn" });
-      expandBtn.createSpan({ cls: "todo-goal-expand-text", text: "展开 ▾" });
+      expandBtn.createSpan({ cls: "todo-goal-expand-text", text: t("展开 ▾") });
 
       // expand body
       const body = card.createDiv({ cls: "todo-goal-card-body todo-goal-card-body-collapsed" });
@@ -421,7 +421,7 @@ export class GoalDashboardRenderer {
               sgHeader.dataset.addOpen = "1";
               const inputWrap = sgHeader.createDiv({ cls: "todo-goal-subgroup-inline-input" });
               sgHeader.after(inputWrap);
-              const input = inputWrap.createEl("input", { type: "text", placeholder: "输入KR标题..." });
+              const input = inputWrap.createEl("input", { type: "text", placeholder: t("输入KR标题...") });
               input.focus();
               let saved = false;
               const save = async () => {
@@ -454,7 +454,7 @@ export class GoalDashboardRenderer {
           }
           const remaining = children.length - krRendered;
           if (remaining > 0) {
-            const moreBtn = body.createEl("button", { cls: "todo-goal-kr-more", text: "查看更多KR（" + remaining + "）" });
+            const moreBtn = body.createEl("button", { cls: "todo-goal-kr-more", text: message("查看更多KR（{count}）", { count: remaining }) });
             moreBtn.addEventListener("click", (ev) => {
               ev.stopPropagation();
               let left = remaining;
@@ -473,7 +473,7 @@ export class GoalDashboardRenderer {
         }
         body.classList.toggle("todo-goal-card-body-collapsed", !collapsed);
         if (collapsed) this.expandedGoalIds.add(goal.id); else this.expandedGoalIds.delete(goal.id);
-        const et = expandBtn.querySelector(".todo-goal-expand-text") as HTMLElement; if (et) et.setText(collapsed ? "收起 ▴" : "展开 ▾");
+        const et = expandBtn.querySelector(".todo-goal-expand-text") as HTMLElement; if (et) et.setText(collapsed ? t("收起 ▴") : t("展开 ▾"));
       });
 
       // Auto-expand previously expanded cards
@@ -487,7 +487,7 @@ export class GoalDashboardRenderer {
         // Toggle complete
         menu.addItem((item) =>
           item
-            .setTitle(goal.isCompleted ? "\u6807\u8BB0\u4E3A\u672A\u5B8C\u6210" : "\u6807\u8BB0\u4E3A\u5DF2\u5B8C\u6210")
+            .setTitle(goal.isCompleted ? t("标记为未完成") : t("标记为已完成"))
             .setIcon(goal.isCompleted ? "circle" : "check-circle")
             .onClick(async () => {
               if (goal.isCompleted) { await this.plugin.taskService.uncomplete(goal.id); }
@@ -514,7 +514,7 @@ export class GoalDashboardRenderer {
         if (goal.status === "active") {
           menu.addItem((item) =>
             item
-              .setTitle("\u6401\u7F6E\u76EE\u6807")
+              .setTitle(t("搁置目标"))
               .setIcon("pause-circle")
               .onClick(async () => {
                 await this.plugin.taskService.update(goal.id, { status: "shelved" });
@@ -523,7 +523,7 @@ export class GoalDashboardRenderer {
           );
           menu.addItem((item) =>
             item
-              .setTitle("\u653E\u5F03\u76EE\u6807")
+              .setTitle(t("放弃目标"))
               .setIcon("x-circle")
               .onClick(async () => {
                 await this.plugin.taskService.update(goal.id, { status: "abandoned" });
@@ -533,7 +533,7 @@ export class GoalDashboardRenderer {
         } else if (goal.status === "shelved") {
           menu.addItem((item) =>
             item
-              .setTitle("\u6062\u590D\u4E3A\u8FDB\u884C\u4E2D")
+              .setTitle(t("恢复为进行中"))
               .setIcon("play-circle")
               .onClick(async () => {
                 await this.plugin.taskService.update(goal.id, { status: "active" });
@@ -542,7 +542,7 @@ export class GoalDashboardRenderer {
           );
           menu.addItem((item) =>
             item
-              .setTitle("\u653E\u5F03\u76EE\u6807")
+              .setTitle(t("放弃目标"))
               .setIcon("x-circle")
               .onClick(async () => {
                 await this.plugin.taskService.update(goal.id, { status: "abandoned" });
@@ -552,7 +552,7 @@ export class GoalDashboardRenderer {
         } else if (goal.status === "abandoned") {
           menu.addItem((item) =>
             item
-              .setTitle("\u6062\u590D\u4E3A\u8FDB\u884C\u4E2D")
+              .setTitle(t("恢复为进行中"))
               .setIcon("play-circle")
               .onClick(async () => {
                 await this.plugin.taskService.update(goal.id, { status: "active" });
@@ -566,7 +566,7 @@ export class GoalDashboardRenderer {
         // Delete
         menu.addItem((item) =>
           item
-            .setTitle("\u5220\u9664\u76EE\u6807")
+            .setTitle(t("删除目标"))
             .setIcon("trash")
             .onClick(async () => {
               await this.plugin.taskService.delete(goal.id);
@@ -686,7 +686,7 @@ export class GoalDashboardRenderer {
     let overdueBadge = card.querySelector<HTMLElement>(".todo-goal-overdue-badge");
     if (overdue && !overdueBadge) {
       const r2 = card.querySelector(".todo-goal-card-metrics");
-      if (r2) r2.createSpan({ cls: "todo-goal-overdue-badge", text: "\u903E\u671F" });
+      if (r2) r2.createSpan({ cls: "todo-goal-overdue-badge", text: t("逾期") });
     } else if (!overdue && overdueBadge) {
       overdueBadge.remove();
     }

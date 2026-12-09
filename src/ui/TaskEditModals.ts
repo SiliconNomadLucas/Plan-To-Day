@@ -75,14 +75,14 @@ export class NoteEditModal extends Modal {
   }
   onOpen(): void {
     this.contentEl.addClass('todo-note-edit-modal');
-    this.contentEl.createDiv({ cls: 'todo-rec-title', text: '编辑备注' });
+    this.contentEl.createDiv({ cls: 'todo-rec-title', text: t("编辑备注") });
     const ta = this.contentEl.createEl('textarea', { cls: 'todo-note-edit-textarea' });
     ta.value = this.note;
     ta.rows = 8;
     ta.addEventListener('input', () => { this.note = ta.value; });
     const actions = this.contentEl.createDiv({ cls: 'todo-dp-actions' });
-    actions.createEl('button', { text: '取消' }).addEventListener('click', () => { this.resolve(this.note); this.close(); });
-    actions.createEl('button', { text: '保存', cls: 'mod-cta' }).addEventListener('click', () => { this.resolve(ta.value); this.close(); });
+    actions.createEl('button', { text: t("取消") }).addEventListener('click', () => { this.resolve(this.note); this.close(); });
+    actions.createEl('button', { text: t("保存"), cls: 'mod-cta' }).addEventListener('click', () => { this.resolve(ta.value); this.close(); });
     window.setTimeout(() => ta.focus(), 30);
   }
   onClose(): void { this.contentEl.empty(); }

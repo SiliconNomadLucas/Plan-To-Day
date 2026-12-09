@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLanguage } from "../src/i18n";
 import { createTask } from "../src/models/Task";
 import { DatePickerModal, RecurrencePickerModal } from "../src/ui/TaskDateModals";
 import { ConfirmModal } from "../src/ui/TaskEditModals";
@@ -21,7 +22,37 @@ describe("extracted task detail modals", () => {
   });
 
   afterEach(() => {
+    setLanguage("zh");
     vi.unstubAllGlobals();
+  });
+
+  it("renders and navigates the Spanish calendar without changing the stored date format", () => {
+    setLanguage("es");
+    const select = vi.fn();
+    const modal = new DatePickerModal({} as never, "2026-12-04T09:00:00", "start", select, undefined, true);
+    modal.open();
+    const root = contentOf(modal);
+    const textOf = (cls: string) => root.find((el) => el.className === cls)?.textContent;
+    expect(textOf("todo-dp-nav-title")).toBe("diciembre de 2026");
+    expect(textOf("todo-dp-weekday")).toBe("L");
+    expect(root.find((el) => el.textContent === "Todo el día")).toBeDefined();
+    const nav = root.find((el) => el.className === "todo-dp-nav");
+    nav!.children[2].trigger("click");
+    expect(textOf("todo-dp-nav-title")).toBe("enero de 2027");
+    root.find((el) => el.className.includes("todo-dp-day-num") && el.textContent === "3")!.parentElement!.trigger("click");
+    findButton(root, "Guardar").trigger("click");
+    expect(select).toHaveBeenCalledWith("2027-01-03T09:00:00");
+  });
+
+  it("shows Spanish recurrence labels, hides lunar options and saves the original rule", () => {
+    setLanguage("es");
+    const select = vi.fn();
+    const modal = new RecurrencePickerModal({} as never, null, select);
+    modal.open();
+    const root = contentOf(modal);
+    expect(root.find((el) => el.textContent?.includes("lunar") ?? false)).toBeUndefined();
+    root.find((el) => el.textContent === "Cada semana")!.trigger("click");
+    expect(select).toHaveBeenCalledWith("weekly");
   });
 
   it("resolves confirm, cancel, and window-close distinctly", async () => {

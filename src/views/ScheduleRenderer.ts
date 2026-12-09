@@ -2,7 +2,7 @@ import type { Task } from "../models/Task";
 import type { TodoPluginLike } from "./TodoView";
 import { extractLocalDate } from "../utils/recurrence";
 import { getLunarDisplayText, isLunarSpecialDay } from "../utils/lunar";
-import { isEnglish } from "../i18n";
+import { getLanguage, isEnglish, isSpanish, spanishWeekdays, t } from "../i18n";
 import { setIcon } from "obsidian";
 import { layoutOverlappingTasks } from "../utils/schedule";
 import { runAsyncAction } from "../utils/async-action";
@@ -43,7 +43,7 @@ export class ScheduleRenderer {
   ) {}
 
   renderMonth(container: HTMLDivElement, state: ScheduleDateState): void {
-    const weekdays = isEnglish() ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"];
+    const weekdays = isEnglish() ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : isSpanish() ? spanishWeekdays(0) : ["日", "一", "二", "三", "四", "五", "六"];
     const weekdaysEl = container.createDiv({ cls: "todo-schedule-weekdays" });
     for (const weekday of weekdays) weekdaysEl.createSpan({ text: weekday });
 
@@ -68,7 +68,7 @@ export class ScheduleRenderer {
       if (index % 7 === 0 || index % 7 === 6) cell.addClass("todo-schedule-weekend");
       cell.createDiv({ cls: "todo-schedule-cell-date", text: String(cellDate.day) });
 
-      if (!isEnglish() && this.plugin.settings.showLunarCalendar) {
+      if (getLanguage() === "zh" && this.plugin.settings.showLunarCalendar) {
         const [year, month, day] = cellDate.date.split("-").map(Number);
         const lunarText = getLunarDisplayText(year, month, day);
         const lunarClass = "todo-schedule-cell-lunar" + (isLunarSpecialDay(year, month, day) ? " todo-lunar-festival" : "");
@@ -111,7 +111,7 @@ export class ScheduleRenderer {
     );
     const view = container.createDiv({ cls: "todo-schedule-day-view" });
     const allday = view.createDiv({ cls: "todo-day-allday" });
-    allday.createSpan({ cls: "todo-day-allday-label", text: isEnglish() ? "All day" : "全天" });
+    allday.createSpan({ cls: "todo-day-allday-label", text: isEnglish() ? "All day" : t("全天") });
 
     const alldayTasks = allTasks.filter((task) =>
       this.callbacks.isVisibleInSchedule(task, "day")
@@ -190,7 +190,7 @@ export class ScheduleRenderer {
     const dayOfWeek = referenceDate.getDay() || 7;
     const weekStart = new Date(referenceDate);
     weekStart.setDate(referenceDate.getDate() - dayOfWeek + 1);
-    const weekdays = isEnglish() ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    const weekdays = isEnglish() ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : isSpanish() ? spanishWeekdays(1) : ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
     const today = new Date();
     const todayStr = formatDate(today);
     const view = container.createDiv({ cls: "todo-schedule-week-view" });
@@ -207,7 +207,7 @@ export class ScheduleRenderer {
       column.createDiv({ cls: "todo-week-dow", text: weekdays[index] });
       const dateNumber = column.createDiv({ cls: "todo-week-date-num", text: String(date.getDate()) });
       if (isToday) dateNumber.addClass("todo-schedule-today");
-      if (!isEnglish() && this.plugin.settings.showLunarCalendar) {
+      if (getLanguage() === "zh" && this.plugin.settings.showLunarCalendar) {
         const lunarText = getLunarDisplayText(date.getFullYear(), date.getMonth() + 1, date.getDate());
         const lunarClass = "todo-week-lunar" + (isLunarSpecialDay(date.getFullYear(), date.getMonth() + 1, date.getDate()) ? " todo-lunar-festival" : "");
         column.createSpan({ cls: lunarClass, text: lunarText });
@@ -217,7 +217,7 @@ export class ScheduleRenderer {
     const allTasks = this.plugin.taskService.getAll();
     const allDayTasks = allTasks.filter((task) => this.callbacks.isVisibleInSchedule(task, "week") && task.dueDate && this.callbacks.isAllDayTask(task));
     const allDayRow = thead.createDiv({ cls: "todo-week-allday" });
-    allDayRow.createDiv({ cls: "todo-week-allday-label", text: isEnglish() ? "All day" : "全天" });
+    allDayRow.createDiv({ cls: "todo-week-allday-label", text: isEnglish() ? "All day" : t("全天") });
     for (let index = 0; index < 7; index++) {
       const date = addDays(weekStart, index);
       const dateStr = formatDate(date);

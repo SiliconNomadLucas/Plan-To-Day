@@ -8,7 +8,7 @@ import { AgePickerModal, DatePickerModal, RecurrencePickerModal } from "../ui/Ta
 import { ParentPickerModal, TagPickerModal } from "../ui/TaskPickerModals";
 import { formatRecurrenceDisplay, pickRecurrenceFocusTask } from "../utils/recurrence";
 import { localTodayStr, ageFromDueDate } from "../utils/period";
-import { isEnglish, localizeDom, systemTagName, t } from "../i18n";
+import { formatSpanishTaskDate, getLanguage, isEnglish, isSpanish, localizeDom, message, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
 export interface ScheduleSidebarItem {
@@ -183,8 +183,8 @@ export class TaskDetailView {
     this.root.empty();
     this.root.removeClass("todo-detail-active", "todo-ai-detail-panel", "todo-schedule-sidebar");
     const empty = this.root.createDiv({ cls: "todo-detail-empty" });
-    empty.createDiv({ cls: "todo-detail-empty-title", text: "选择一个任务查看详情" });
-    empty.createDiv({ cls: "todo-detail-empty-desc", text: "点击列表中的任务后，可在此处编辑标题、备注、日期、重复规则等属性。" });
+    empty.createDiv({ cls: "todo-detail-empty-title", text: t("选择一个任务查看详情") });
+    empty.createDiv({ cls: "todo-detail-empty-desc", text: t("点击列表中的任务后，可在此处编辑标题、备注、日期、重复规则等属性。") });
   }
 
   private async renderCurrentTask(): Promise<void> {
@@ -201,7 +201,7 @@ export class TaskDetailView {
       const backIcon = backBtn.createSpan({ cls: "todo-detail-back-icon" });
       setIcon(backIcon, "arrow-left");
       const prev = this.historyStack[this.historyStack.length - 1];
-      backBtn.createSpan({ cls: "todo-detail-back-title", text: prev.title || "\u8fd4\u56de" });
+      backBtn.createSpan({ cls: "todo-detail-back-title", text: prev.title || t("返回") });
       backBtn.addEventListener("click", () => {
         const entry = this.historyStack.pop();
         if (entry) this.onNavigateToTask?.(entry.taskId);
@@ -219,7 +219,7 @@ export class TaskDetailView {
 
     // --- Title row + star ---
     const titleRow = this.root.createDiv({ cls: "todo-detail-title-row" });
-    this.titleInput = titleRow.createEl("input", { cls: "todo-detail-title-input", attr: { type: "text", placeholder: "任务标题" } });
+    this.titleInput = titleRow.createEl("input", { cls: "todo-detail-title-input", attr: { type: "text", placeholder: t("任务标题") } });
     this.titleInput.value = task.title || "";
     this.displayedTitle = this.titleInput.value;
     const starBtn = titleRow.createDiv({ cls: "todo-detail-star" + (task.isImportant ? " is-important" : "") });
@@ -243,7 +243,7 @@ export class TaskDetailView {
     const noteSection = this.root.createDiv({ cls: "todo-detail-note-section" });
     const noteLabel = noteSection.createDiv({ cls: "todo-detail-label" });
     setIcon(noteLabel, "pen-line");
-    noteLabel.createSpan({ text: " 备注" });
+    noteLabel.createSpan({ text: " " + t("备注") });
     this.noteInput = noteSection.createEl("textarea", { cls: "todo-detail-textarea", attr: { rows: "2" } });
     this.noteInput.value = task.note || "";
     this.displayedNote = this.noteInput.value;
@@ -273,12 +273,12 @@ export class TaskDetailView {
     if (task.recurrenceGroupId && task.recurrence) {
       const deleteSeriesBtn = bottomBar.createDiv({ cls: "todo-detail-delete" });
       setIcon(deleteSeriesBtn, "trash");
-      deleteSeriesBtn.title = "删除整个系列";
+      deleteSeriesBtn.title = t("删除整个系列");
       deleteSeriesBtn.addEventListener("click", () => { runAsyncAction((async () => {
         const confirmed = await new ConfirmModal(this.app, "将删除当前及未来的重复任务，过去记录保留。确定继续？").openAndConfirm();
         if (!confirmed) return;
         await this.plugin.taskService.deleteSeries(task.recurrenceGroupId!);
-        new Notice("已删除整个重复系列");
+        new Notice(t("已删除整个重复系列"));
         this.plugin.settings.selectedTaskId = null;
         await this.plugin.saveSettings();
         this.close();
@@ -307,12 +307,12 @@ export class TaskDetailView {
     const iconEl = row.createDiv({ cls: "todo-prop-icon" });
     setIcon(iconEl, opts.icon);
     const textEl = row.createDiv({ cls: "todo-prop-text" + (opts.isSet ? " is-set" : "") });
-    textEl.textContent = opts.isSet ? opts.displayText : opts.unsetText;
+    textEl.textContent = opts.isSet ? t(opts.displayText) : t(opts.unsetText);
     textEl.addEventListener("click", opts.onClick);
     if (opts.isSet) {
       const clearBtn = row.createDiv({ cls: "todo-prop-clear" });
       clearBtn.textContent = "\u00d7";
-      clearBtn.title = "移除";
+      clearBtn.title = t("移除");
       clearBtn.addEventListener("click", opts.onClear);
     }
   }
@@ -338,7 +338,7 @@ export class TaskDetailView {
         chip.createSpan({ cls: "todo-tag-chip-name", text: systemTagName(tag) });
         const removeBtn = chip.createSpan({ cls: "todo-tag-chip-remove" });
         removeBtn.textContent = "\u00d7";
-        removeBtn.title = "移除";
+        removeBtn.title = t("移除");
         removeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           const next = selectedIds.filter((id) => id !== tag.id);
@@ -350,7 +350,7 @@ export class TaskDetailView {
 
     const addBtn = contentEl.createDiv({ cls: "todo-tag-add-btn" });
     setIcon(addBtn, "plus");
-    addBtn.createSpan({ text: selectedTags.length > 0 ? "标签" : "添加标签" });
+    addBtn.createSpan({ text: t(selectedTags.length > 0 ? "标签" : "添加标签") });
     addBtn.addEventListener("click", () => {
       new TagPickerModal(this.app, this.plugin, selectedIds, (nextIds) => {
         const allT = this.plugin.tagService.getAll();
@@ -371,7 +371,7 @@ export class TaskDetailView {
       icon: "sun",
       unsetText: "添加到\u201c我的一天\u201d",
       isSet: assignedDate === today,
-      displayText: "\u5df2\u5728\u201c\u6211\u7684\u4e00\u5929\u201d\u4e2d",
+      displayText: t("已在“我的一天”中"),
       onClick: () => { void this.saveChanges({ startDate: shiftToDate(task.startDate, today, "T07:00:00"), dueDate: shiftToDate(task.dueDate, today, "T23:30:00") }); },
       onClear: () => { void this.saveChanges({ startDate: null, dueDate: null }); },
     });
@@ -421,13 +421,13 @@ export class TaskDetailView {
   private createDueDateRow(parent: HTMLElement, task: Task): void {
     const hasDue = !!task.dueDate;
     let display = "添加截止时间";
-    if (hasDue && task.dueDate) { display = "截止时间：" + this.formatDisplayDate(task.dueDate); }
+    if (hasDue && task.dueDate) { display = t("截止时间：") + this.formatDisplayDate(task.dueDate); }
     this.createPropertyRow(parent, task, {
       icon: "calendar",
       unsetText: "添加截止时间",
       isSet: hasDue,
       displayText: display,
-      onClick: () => { new DatePickerModal(this.app, task.dueDate, "end", (date) => { void this.saveChanges({ dueDate: date }); }, undefined, !isEnglish() && this.plugin.settings.showLunarCalendar).open(); },
+      onClick: () => { new DatePickerModal(this.app, task.dueDate, "end", (date) => { void this.saveChanges({ dueDate: date }); }, undefined, getLanguage() === "zh" && this.plugin.settings.showLunarCalendar).open(); },
       onClear: () => { void this.saveChanges({ dueDate: null }); },
     });
   }
@@ -438,7 +438,7 @@ export class TaskDetailView {
     let display = "\u8bbe\u5b9a\u76ee\u6807\u5e74\u9f84";
     if (hasDue && birthday) {
       const age = ageFromDueDate(birthday, task.dueDate!);
-      display = "\u76ee\u6807\u5e74\u9f84\uff1a" + age + " \u5c81";
+      display = message("目标年龄：{age} 岁", { age });
     }
     this.createPropertyRow(parent, task, {
       icon: "calendar",
@@ -457,13 +457,13 @@ export class TaskDetailView {
   private createStartDateRow(parent: HTMLElement, task: Task): void {
     const hasStart = !!task.startDate;
     let display = "添加开始时间";
-    if (hasStart && task.startDate) { display = "开始时间：" + this.formatDisplayDate(task.startDate); }
+    if (hasStart && task.startDate) { display = t("开始时间：") + this.formatDisplayDate(task.startDate); }
     this.createPropertyRow(parent, task, {
       icon: "calendar-days",
       unsetText: "添加开始时间",
       isSet: hasStart,
       displayText: display,
-      onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { void this.saveChanges({ startDate: date }); }, (startIso, endIso) => { void this.saveChanges({ startDate: startIso, dueDate: endIso }); }, !isEnglish() && this.plugin.settings.showLunarCalendar).open(); },
+      onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { void this.saveChanges({ startDate: date }); }, (startIso, endIso) => { void this.saveChanges({ startDate: startIso, dueDate: endIso }); }, getLanguage() === "zh" && this.plugin.settings.showLunarCalendar).open(); },
       onClear: () => { void this.saveChanges({ startDate: null }); },
     });
   }
@@ -471,7 +471,7 @@ export class TaskDetailView {
   private createRecurrenceRow(parent: HTMLElement, task: Task): void {
     const hasRec = !!task.recurrence;
     let display = "设置重复";
-    if (hasRec && task.recurrence) { display = isEnglish() ? "Recurring" : "重复：" + formatRecurrenceDisplay(task.recurrence); }
+    if (hasRec && task.recurrence) { display = isEnglish() ? "Recurring" : t("重复：") + formatRecurrenceDisplay(task.recurrence); }
     this.createPropertyRow(parent, task, {
       icon: "repeat",
       unsetText: "设置重复",
@@ -500,7 +500,7 @@ export class TaskDetailView {
           const groupId = task.recurrenceGroupId;
           const taskId = task.id;
           void this.plugin.taskService.stopRecurrence(groupId, taskId).then(async (deletedCount) => {
-            new Notice("已取消重复" + (deletedCount > 0 ? "，删除了 " + deletedCount + " 个未来任务" : ""));
+            new Notice(deletedCount > 0 ? message("已取消重复，删除了 {count} 个未来任务", { count: deletedCount }) : t("已取消重复"));
             const currentTask = this.plugin.taskService.getAll().find((item) => item.id === taskId);
             const survivors = this.plugin.taskService.getGroupInstances(groupId);
             const focus = currentTask
@@ -542,7 +542,7 @@ export class TaskDetailView {
     for (let i = 0; i < count; i++) {
       const day = new Date(baseDate); day.setDate(day.getDate() + i);
       const date = day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0");
-      await this.plugin.taskService.create({ title: count === 1 ? task.title : `${task.title} · 第${i + 1}/${count}天`, note: task.note, listId: task.listId, tags: [...task.tags], isImportant: task.isImportant, parentId: task.id, startDate: date + "T07:00:00", dueDate: date + "T23:30:00", myDayGroup: "allday" });
+      await this.plugin.taskService.create({ title: count === 1 ? task.title : message("{title} · 第{day}/{count}天", { title: task.title, day: i + 1, count }), note: task.note, listId: task.listId, tags: [...task.tags], isImportant: task.isImportant, parentId: task.id, startDate: date + "T07:00:00", dueDate: date + "T23:30:00", myDayGroup: "allday" });
     }
     new Notice(t("已拆分为日任务"));
     this.onTaskUpdated?.(task.id);
@@ -550,7 +550,7 @@ export class TaskDetailView {
 
   private createWeekPlanActionRows(parent: HTMLElement, task: Task): void {
     this.createPropertyRow(parent, task, { icon: "sun", unsetText: "安排到今天", isSet: false, displayText: "安排到今天", onClick: () => { void this.scheduleWeekPlan(task, localTodayStr()); }, onClear: () => undefined });
-    this.createPropertyRow(parent, task, { icon: "calendar-days", unsetText: "安排到指定日期", isSet: false, displayText: "安排到指定日期", onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { if (date) void this.scheduleWeekPlan(task, date.substring(0, 10)); }, undefined, !isEnglish() && this.plugin.settings.showLunarCalendar).open(); }, onClear: () => undefined });
+    this.createPropertyRow(parent, task, { icon: "calendar-days", unsetText: "安排到指定日期", isSet: false, displayText: "安排到指定日期", onClick: () => { new DatePickerModal(this.app, task.startDate, "start", (date) => { if (date) void this.scheduleWeekPlan(task, date.substring(0, 10)); }, undefined, getLanguage() === "zh" && this.plugin.settings.showLunarCalendar).open(); }, onClear: () => undefined });
     this.createPropertyRow(parent, task, { icon: "split", unsetText: "拆分为日任务", isSet: false, displayText: "拆分为日任务", onClick: () => { void this.splitWeekPlan(task); }, onClear: () => undefined });
   }
 
@@ -582,7 +582,7 @@ export class TaskDetailView {
     const titleRow = section.createDiv({ cls: "todo-relation-section-title" });
     const parentIcon = titleRow.createSpan({ cls: "todo-relation-icon" });
     setIcon(parentIcon, "arrow-up-from-dot");
-    titleRow.createSpan({ cls: "todo-relation-label", text: "父任务" });
+    titleRow.createSpan({ cls: "todo-relation-label", text: t("父任务") });
     const addBtn = titleRow.createSpan({ cls: "todo-relation-add-btn" });
     setIcon(addBtn, "plus");
     addBtn.addEventListener("click", () => {
@@ -594,7 +594,7 @@ export class TaskDetailView {
     });
     if (pt) {
       const item = section.createDiv({ cls: "todo-relation-item" });
-      const itemTitle = item.createSpan({ cls: "todo-relation-item-title", text: pt.title || "未命命" });
+      const itemTitle = item.createSpan({ cls: "todo-relation-item-title", text: pt.title || t("未命命") });
       itemTitle.addEventListener("click", () => {
         if (this.taskId) {
           const cur = this.getTask();
@@ -618,7 +618,7 @@ export class TaskDetailView {
     const titleRow = section.createDiv({ cls: "todo-relation-section-title" });
     const childIcon = titleRow.createSpan({ cls: "todo-relation-icon" });
     setIcon(childIcon, "list-checks");
-    titleRow.createSpan({ cls: "todo-relation-label", text: "子任务 (" + children.length + ")" });
+    titleRow.createSpan({ cls: "todo-relation-label", text: t("子任务") + " (" + children.length + ")" });
     const addBtn = titleRow.createSpan({ cls: "todo-relation-add-btn" });
     setIcon(addBtn, "plus");
     addBtn.addEventListener("click", () => {
@@ -639,7 +639,7 @@ export class TaskDetailView {
         if (child.isCompleted) { await ts.uncomplete(child.id); } else { await ts.complete(child.id); }
         this.onTaskUpdated?.(task.id);
       })(), "TaskDetailView interaction"); });
-      const itemTitle = item.createSpan({ cls: "todo-relation-item-title" + (child.isCompleted ? " completed" : ""), text: child.title || "未命命" });
+      const itemTitle = item.createSpan({ cls: "todo-relation-item-title" + (child.isCompleted ? " completed" : ""), text: child.title || t("未命命") });
       itemTitle.addEventListener("click", () => {
         if (this.taskId) {
           const cur = this.getTask();
@@ -731,7 +731,7 @@ export class TaskDetailView {
     const titleRow = container.createDiv({ cls: "todo-related-title-row" });
     const titleIcon = titleRow.createDiv({ cls: "todo-prop-icon" });
     setIcon(titleIcon, "link");
-    const labelText = totalCount > 0 ? "关联文件 (" + totalCount + ")" : "关联文件";
+    const labelText = t("关联文件") + (totalCount > 0 ? " (" + totalCount + ")" : "");
     titleRow.createSpan({ cls: "todo-related-label", text: labelText });
 
     if (totalCount > 0) {
@@ -768,7 +768,7 @@ export class TaskDetailView {
 
     const addBtn = container.createDiv({ cls: "todo-related-add" });
     setIcon(addBtn, "plus");
-    addBtn.createSpan({ text: " 添加关联" });
+    addBtn.createSpan({ text: " " + t("添加关联") });
     addBtn.addEventListener("click", () => {
       const excludePaths = [...directPaths, ...folderPaths];
       new ResourceSuggestModal(this.app, excludePaths, (result) => {
@@ -835,7 +835,7 @@ export class TaskDetailView {
         if (!isNaN(startMs) && !isNaN(endMs) && endMs < startMs) {
           changes.startDate = effEnd;
           changes.dueDate = effStart;
-          new Notice("截止时间不能早于开始时间，已自动调换");
+          new Notice(t("截止时间不能早于开始时间，已自动调换"));
         }
       }
     }
@@ -865,6 +865,7 @@ export class TaskDetailView {
   }
 
   private formatDisplayDate(isoValue: string): string {
+    if (isSpanish()) return formatSpanishTaskDate(isoValue, true);
     if (!isoValue) return "";
     const d = new Date(isoValue);
     if (Number.isNaN(d.getTime())) return "";
@@ -880,6 +881,10 @@ export class TaskDetailView {
   }
 
   private formatCreatedDate(isoValue: string): string {
+    if (isSpanish()) {
+      const date = formatSpanishTaskDate(isoValue);
+      return date ? t("创建于 ") + date : "";
+    }
     if (!isoValue) return "";
     const d = new Date(isoValue);
     if (Number.isNaN(d.getTime())) return "";
@@ -894,7 +899,7 @@ export class TaskDetailView {
     } else {
       await this.plugin.taskService.delete(task.id);
     }
-    new Notice("\u4efb\u52a1\u5df2\u5220\u9664");
+    new Notice(t("任务已删除"));
     this.plugin.settings.selectedTaskId = null;
     await this.plugin.saveSettings();
     this.close();

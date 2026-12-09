@@ -1,7 +1,7 @@
 import { Notice, setIcon } from "obsidian";
 import type { TodoPluginLike } from "./TodoView";
 import type { AIRecommendation } from "../services/AIRecommendationService";
-import { t } from "../i18n";
+import { t, systemTagName } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
 export class AIRecommendationView {
@@ -103,7 +103,10 @@ export class AIRecommendationView {
     if (item.myDayGroup) meta.createSpan({ text: ` · ${t(item.myDayGroup === "morning" ? "早上" : item.myDayGroup === "afternoon" ? "下午" : item.myDayGroup === "evening" ? "晚上" : "全天")}` });
     if (item.note) body.createDiv({ cls: "todo-ai-card-note", text: item.note });
     if (item.tags.length) {
-      const names = item.tags.map((id) => this.plugin.tagService.getById(id)?.name ?? id);
+      const names = item.tags.map((id) => {
+        const tag = this.plugin.tagService.getById(id);
+        return tag ? systemTagName(tag) : id;
+      });
       body.createDiv({ cls: "todo-ai-card-tags", text: `${t("标签")}：${names.join(", ")}` });
     }
     if (item.parentId) {
@@ -111,7 +114,7 @@ export class AIRecommendationView {
       if (parent) body.createDiv({ cls: "todo-ai-card-parent", text: `${t("父任务")}：${parent.title}` });
     }
     if (item.reason) body.createDiv({ cls: "todo-ai-card-reason", text: t(item.reason) });
-    if (item.warning) body.createDiv({ cls: "todo-ai-card-warning", text: t(item.warning) });
+    if (item.warning) body.createDiv({ cls: "todo-ai-card-warning", text: item.warning.split(" ").map((warning) => t(warning)).join(" ") });
     const controls = card.createDiv({ cls: "todo-ai-card-controls" });
     const accept = controls.createEl("button", { cls: "todo-ai-card-action" });
     setIcon(accept, "plus"); accept.title = t("加入"); accept.setAttribute("aria-label", t("加入"));

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { App, SuggestModal, setIcon, TAbstractFile, TFile, TFolder } from "obsidian";
 
 export type ResourceSelectResult = { path: string; isFolder: boolean };
@@ -14,7 +15,7 @@ export class ResourceSuggestModal extends SuggestModal<TAbstractFile> {
     super(app);
     this.excludePaths = new Set(excludePaths);
     this.onSelect = onSelect;
-    this.setPlaceholder("搜索页面、文件或文件夹…");
+    this.setPlaceholder(t("搜索页面、文件或文件夹…"));
     this.limit = 20;
   }
 

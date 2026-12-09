@@ -5,7 +5,7 @@ import type { PlanKind } from "./models/Task";
 import type { DomainTag } from "./models/Tag";
 import { logger, LogLevel } from "./utils/logger";
 import type { SortConfig } from "./utils/sort";
-import { isEnglish, localizeDom, setLanguage, systemTagName, t, type TodoLanguage } from "./i18n";
+import { getLanguage, localizeDom, setLanguage, systemTagName, t, type TodoLanguage } from "./i18n";
 import { OnboardingModal } from "./ui/OnboardingModal";
 import { runAsyncAction } from "./utils/async-action";
 
@@ -109,8 +109,8 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
       },
       {
         type: "group", heading: t("显示设置"), items: [
-          { name: t("语言"), desc: t("选择插件界面语言"), control: { type: "dropdown", key: "language", options: { zh: t("中文"), en: t("英文") } } },
-          { name: t("显示农历"), desc: t("在日历、日程视图和日期选择器中显示农历日期、节日和节气"), visible: () => !isEnglish(), control: { type: "toggle", key: "showLunarCalendar" } },
+          { name: t("语言"), desc: t("选择插件界面语言"), control: { type: "dropdown", key: "language", options: { zh: t("中文"), en: t("英文"), es: t("西班牙语") } } },
+          { name: t("显示农历"), desc: t("在日历、日程视图和日期选择器中显示农历日期、节日和节气"), visible: () => getLanguage() === "zh", control: { type: "toggle", key: "showLunarCalendar" } },
           { name: t("在日视图显示每日重复任务"), desc: t("控制每日重复任务是否出现在日视图的日程中"), control: { type: "toggle", key: "showDailyRecurringInDaySchedule" } },
           { name: t("在周视图显示每日重复任务"), desc: t("控制每日重复任务是否出现在周视图的日程中"), control: { type: "toggle", key: "showDailyRecurringInWeekSchedule" } },
           { name: t("在月视图显示每日重复任务"), desc: t("控制每日重复任务是否出现在月视图的日程中"), control: { type: "toggle", key: "showDailyRecurringInMonthSchedule" } },
@@ -164,7 +164,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
   async setControlValue(key: string, value: unknown): Promise<void> {
     const settings = this.plugin.settings;
     if (key === "language") {
-      if (value !== "zh" && value !== "en") return;
+      if (value !== "zh" && value !== "en" && value !== "es") return;
       await this.changeLanguage(value);
       return;
     }
@@ -332,12 +332,13 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
         .addDropdown((dropdown) => dropdown
           .addOption("zh", t("中文"))
           .addOption("en", t("英文"))
+          .addOption("es", t("西班牙语"))
           .setValue(this.plugin.settings.language)
           .onChange(async (value) => {
-            if (value === "zh" || value === "en") await this.changeLanguage(value);
+            if (value === "zh" || value === "en" || value === "es") await this.changeLanguage(value);
           }));
 
-      if (!isEnglish()) {
+      if (getLanguage() === "zh") {
         new Setting(group)
           .setName(t("显示农历"))
           .setDesc(t("在日历、日程视图和日期选择器中显示农历日期、节日和节气"))

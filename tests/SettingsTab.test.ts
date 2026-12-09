@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, ObsidianTodoSettingTab } from "../src/settings";
-import { setLanguage } from "../src/i18n";
+import { getLanguage, setLanguage, t } from "../src/i18n";
 import { logger, LogLevel } from "../src/utils/logger";
 import { Setting, TestElement } from "./mocks/obsidian";
 
@@ -76,6 +76,26 @@ describe("settings tab compatibility", () => {
     expect(changeDataFolder).toHaveBeenCalledWith(" 05-系统/01-plan to day ");
     expect(plugin.saveSettings).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledOnce();
+  });
+
+  it("offers Spanish and switches between all three languages", async () => {
+    const { tab, plugin } = createTab();
+    vi.spyOn(tab, "update").mockImplementation(() => undefined);
+    const display = tab.getSettingDefinitions()[1];
+    expect(display).toMatchObject({ items: expect.arrayContaining([
+      expect.objectContaining({ control: expect.objectContaining({
+        key: "language", options: expect.objectContaining({ es: expect.any(String) }),
+      }) }),
+    ]) });
+
+    for (const [language, label] of [["es", "Idioma"], ["en", "Language"], ["zh", "语言"]]) {
+      await tab.setControlValue("language", language);
+      expect(getLanguage()).toBe(language);
+      expect(plugin.settings.language).toBe(language);
+      expect(t("语言")).toBe(label);
+    }
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(3);
+    expect(plugin.refreshLanguage).toHaveBeenCalledTimes(3);
   });
 
   it("refreshes the imperative fallback when update is unavailable", async () => {
