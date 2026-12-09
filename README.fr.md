@@ -25,31 +25,19 @@ Le plugin fonctionne entièrement dans votre coffre. Les tâches, listes, étiqu
 
 Les vues de planification partagent une même hiérarchie : objectif de vie → objectif annuel → objectif trimestriel → objectif mensuel → tâche hebdomadaire. Chaque niveau peut être modifié indépendamment, et les relations sont conservées lorsqu’un objectif est déplacé.
 
-![Objectifs de vie définis pour chaque tranche d’âge](docs/images/readme/en/plan-life-goals-by-age.png)
+| <img src="docs/images/readme/en/plan-life-goals-by-age.png" alt="Objectifs de vie définis pour chaque tranche d’âge" width="380"> | <img src="docs/images/readme/en/plan-year-list-quarter-goals.png" alt="Vue annuelle en mode liste" width="380"> |
+| --- | --- |
+| Dans la vue Plan de vie, vous définissez un objectif de vie pour chaque tranche d’âge. Ces objectifs de vie constituent le point de départ du plan annuel et peuvent être glissés directement sur une année. | La vue annuelle bascule entre une disposition en cartes et une disposition en liste. En mode liste, chaque ligne correspond à un trimestre, ce qui permet de parcourir toute l’année d’un coup d’œil. |
 
-Dans la vue Plan de vie, vous définissez un objectif de vie pour chaque tranche d’âge. Ces objectifs de vie constituent le point de départ du plan annuel et peuvent être glissés directement sur une année.
+| <img src="docs/images/readme/en/plan-year-split-goal-into-quarters.png" alt="Découper un objectif annuel en objectifs trimestriels" width="380"> | <img src="docs/images/readme/en/plan-year-drag-life-goal.png" alt="Glisser un objectif de vie pour créer un objectif annuel" width="380"> |
+| --- | --- |
+| Un objectif annuel peut être découpé en objectifs trimestriels sans le ressaisir. Les objectifs trimestriels héritent de l’objectif parent, et la progression remonte jusqu’à l’année. | Glisser un objectif de vie sur une année crée un objectif annuel, ou relie l’année à un objectif existant lorsque celui-ci existe déjà. |
 
-![Vue annuelle en mode liste](docs/images/readme/en/plan-year-list-quarter-goals.png)
+| <img src="docs/images/readme/en/plan-month-list-weekly-tasks.png" alt="Vue mensuelle en mode liste" width="380"> | <img src="docs/images/readme/en/plan-month-split-goal-into-weeks.png" alt="Découper un objectif mensuel en tâches hebdomadaires" width="380"> |
+| --- | --- |
+| La vue mensuelle fonctionne de la même manière : un mode liste affiche chaque semaine du mois et les tâches qui y sont prévues. | Un objectif mensuel peut être découpé en tâches hebdomadaires. Ces tâches deviennent les candidates que Ma journée suggère au début de la semaine. |
 
-La vue annuelle bascule entre une disposition en cartes et une disposition en liste. En mode liste, chaque ligne correspond à un trimestre, ce qui permet de parcourir toute l’année d’un coup d’œil.
-
-![Découper un objectif annuel en objectifs trimestriels](docs/images/readme/en/plan-year-split-goal-into-quarters.png)
-
-Un objectif annuel peut être découpé en objectifs trimestriels sans le ressaisir. Les objectifs trimestriels héritent de l’objectif parent, et la progression remonte jusqu’à l’année.
-
-![Glisser un objectif de vie pour créer un objectif annuel](docs/images/readme/en/plan-year-drag-life-goal.png)
-
-Glisser un objectif de vie sur une année crée un objectif annuel, ou relie l’année à un objectif existant lorsque celui-ci existe déjà.
-
-![Vue mensuelle en mode liste](docs/images/readme/en/plan-month-list-weekly-tasks.png)
-
-La vue mensuelle fonctionne de la même manière : un mode liste affiche chaque semaine du mois et les tâches qui y sont prévues.
-
-![Découper un objectif mensuel en tâches hebdomadaires](docs/images/readme/en/plan-month-split-goal-into-weeks.png)
-
-Un objectif mensuel peut être découpé en tâches hebdomadaires. Ces tâches deviennent les candidates que Ma journée suggère au début de la semaine.
-
-![Glisser un objectif trimestriel pour créer un objectif mensuel](docs/images/readme/en/plan-month-drag-quarter-goal.png)
+<img src="docs/images/readme/en/plan-month-drag-quarter-goal.png" alt="Glisser un objectif trimestriel pour créer un objectif mensuel" width="380">
 
 Glisser un objectif trimestriel sur un mois crée ou relie l’objectif mensuel de ce mois, afin que la chaîne entre l’objectif de vie et la semaine reste connectée.
 
@@ -57,45 +45,37 @@ Glisser un objectif trimestriel sur un mois crée ou relie l’objectif mensuel 
 
 Ma journée est l’espace de travail du jour. Elle affiche les tâches planifiées pour la journée en cours et permet d’en ajouter d’autres sans quitter la vue.
 
-![Ma journée avec des tâches réparties par heure](docs/images/readme/en/my-day-hourly-tasks.png)
-
-Les tâches sont regroupées par heure : la journée se lit comme un agenda plutôt que comme une liste en désordre. Les tâches inachevées peuvent être reportées, replanifiées ou terminées sur place.
-
-![Ajouter les tâches de la semaine à Ma journée](docs/images/readme/en/my-day-add-weekly-tasks.png)
-
-Le bouton de suggestion propose des tâches issues des objectifs de la semaine, en se fondant sur le travail inachevé et sur des règles locales. Les suggestions sont des aperçus : rien n’est créé tant que vous ne les ajoutez pas, et chaque suggestion ajoutée devient une tâche normale liée à son objectif hebdomadaire.
+| <img src="docs/images/readme/en/my-day-hourly-tasks.png" alt="Ma journée avec des tâches réparties par heure" width="380"> | <img src="docs/images/readme/en/my-day-add-weekly-tasks.png" alt="Ajouter les tâches de la semaine à Ma journée" width="380"> |
+| --- | --- |
+| Les tâches sont regroupées par heure : la journée se lit comme un agenda plutôt que comme une liste en désordre. Les tâches inachevées peuvent être reportées, replanifiées ou terminées sur place. | Le bouton de suggestion propose des tâches issues des objectifs de la semaine, en se fondant sur le travail inachevé et sur des règles locales. Les suggestions sont des aperçus : rien n’est créé tant que vous ne les ajoutez pas, et chaque suggestion ajoutée devient une tâche normale liée à son objectif hebdomadaire. |
 
 ### Planning
 
 La vue Planning affiche les tâches sur une chronologie pour une journée, la semaine en cours ou le mois en cours.
 
-![Chronologie du jour](docs/images/readme/en/schedule-day-timeline.png)
+| <img src="docs/images/readme/en/schedule-day-timeline.png" alt="Chronologie du jour" width="380"> | <img src="docs/images/readme/en/schedule-week-timeline.png" alt="Chronologie de la semaine" width="380"> |
+| --- | --- |
 
-![Chronologie de la semaine](docs/images/readme/en/schedule-week-timeline.png)
-
-![Chronologie du mois](docs/images/readme/en/schedule-month-timeline.png)
+<img src="docs/images/readme/en/schedule-month-timeline.png" alt="Chronologie du mois" width="380">
 
 Les blocs de temps peuvent être glissés vers un autre horaire ou étirés pour modifier leur durée. Ces deux actions mettent à jour l’horaire de la tâche au lieu de créer une copie.
 
-![Glisser un bloc de temps pour le replanifier](docs/images/readme/en/schedule-drag-time-blocks.png)
-
-![Étirer un bloc de temps pour modifier sa durée](docs/images/readme/en/schedule-resize-time-blocks.png)
+| <img src="docs/images/readme/en/schedule-drag-time-blocks.png" alt="Glisser un bloc de temps pour le replanifier" width="380"> | <img src="docs/images/readme/en/schedule-resize-time-blocks.png" alt="Étirer un bloc de temps pour modifier sa durée" width="380"> |
+| --- | --- |
 
 Lorsqu’une tâche récurrente remplit la chronologie de doublons, un paramètre permet de masquer les occurrences répétées afin que le planning reste lisible.
 
-![Masquer les tâches récurrentes en double](docs/images/readme/en/schedule-hide-duplicate-tasks.png)
+<img src="docs/images/readme/en/schedule-hide-duplicate-tasks.png" alt="Masquer les tâches récurrentes en double" width="380">
 
 ### Statistiques
 
 Des bilans sont disponibles pour un jour, une semaine, un mois et une année. Chaque vue combine le nombre de tâches terminées, les tendances et la répartition des étiquettes.
 
-![Statistiques quotidiennes](docs/images/readme/en/statistics-day.png)
+| <img src="docs/images/readme/en/statistics-day.png" alt="Statistiques quotidiennes" width="380"> | <img src="docs/images/readme/en/statistics-week.png" alt="Statistiques hebdomadaires" width="380"> |
+| --- | --- |
 
-![Statistiques hebdomadaires](docs/images/readme/en/statistics-week.png)
-
-![Statistiques mensuelles](docs/images/readme/en/statistics-month.png)
-
-![Statistiques annuelles](docs/images/readme/en/statistics-year.png)
+| <img src="docs/images/readme/en/statistics-month.png" alt="Statistiques mensuelles" width="380"> | <img src="docs/images/readme/en/statistics-year.png" alt="Statistiques annuelles" width="380"> |
+| --- | --- |
 
 Les mêmes données peuvent être lues sous forme de carte de chaleur, de graphique en courbes ou de répartition par étiquette, ce qui permet de voir facilement si la semaine a été conforme au plan.
 
@@ -103,23 +83,18 @@ Les mêmes données peuvent être lues sous forme de carte de chaleur, de graphi
 
 Les tâches sont stockées dans des listes personnalisées. Une liste peut être renommée, dotée d’une icône et étiquetée ; les tâches créées à l’intérieur héritent automatiquement de ces étiquettes.
 
-![Modifier le nom, l’icône et les étiquettes d’une liste](docs/images/readme/en/custom-list-edit-name-icon-tags.png)
-
-![Les tâches héritent des étiquettes de la liste](docs/images/readme/en/custom-list-inherit-tags.png)
+| <img src="docs/images/readme/en/custom-list-edit-name-icon-tags.png" alt="Modifier le nom, l’icône et les étiquettes d’une liste" width="380"> | <img src="docs/images/readme/en/custom-list-inherit-tags.png" alt="Les tâches héritent des étiquettes de la liste" width="380"> |
+| --- | --- |
 
 Les étiquettes sont également modifiables directement sur la tâche : une même tâche peut ainsi appartenir à la fois à un projet, à un contexte et à une priorité.
 
-![Modifier les étiquettes d’une tâche](docs/images/readme/en/tags-edit-task-tags.png)
+<img src="docs/images/readme/en/tags-edit-task-tags.png" alt="Modifier les étiquettes d’une tâche" width="380">
 
 ### Actions rapides et corbeille
 
-Un clic droit sur une tâche ouvre les actions les plus fréquentes : planifier, prioriser, dupliquer, déplacer ou terminer sans ouvrir la tâche.
-
-![Menu contextuel avec les actions rapides](docs/images/readme/en/context-menu-quick-actions.png)
-
-Les tâches supprimées passent d’abord par la corbeille. Elles peuvent y être restaurées ou supprimées définitivement lorsqu’elles ne sont plus nécessaires.
-
-![Corbeille pour restaurer ou supprimer définitivement des tâches](docs/images/readme/en/trash-restore-or-delete-tasks.png)
+| <img src="docs/images/readme/en/context-menu-quick-actions.png" alt="Menu contextuel avec les actions rapides" width="380"> | <img src="docs/images/readme/en/trash-restore-or-delete-tasks.png" alt="Corbeille pour restaurer ou supprimer définitivement des tâches" width="380"> |
+| --- | --- |
+| Un clic droit sur une tâche ouvre les actions les plus fréquentes : planifier, prioriser, dupliquer, déplacer ou terminer sans ouvrir la tâche. | Les tâches supprimées passent d’abord par la corbeille. Elles peuvent y être restaurées ou supprimées définitivement lorsqu’elles ne sont plus nécessaires. |
 
 ## Installation
 

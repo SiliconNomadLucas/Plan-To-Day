@@ -25,31 +25,19 @@ Plan to Day 讓規劃與執行留在同一個地方。你可以先寫下不同�
 
 所有規劃檢視共用同一套層級：人生目標 → 年度目標 → 季度目標 → 月度目標 → 週任務。每一層都可以單獨編輯，目標移動時關聯關係會保留。
 
-![為每個年齡層設定人生目標](docs/images/readme/zh/plan-life-goals-by-age.png)
+| <img src="docs/images/readme/zh/plan-life-goals-by-age.png" alt="為每個年齡層設定人生目標" width="380"> | <img src="docs/images/readme/zh/plan-year-list-quarter-goals.png" alt="年度計畫檢視的清單模式" width="380"> |
+| --- | --- |
+| 在人生計畫檢視裡，你可以為每個年齡層設定人生目標。這些人生目標是年度計畫的起點，也可以直接拖曳到某個年份上。 | 年度計畫檢視支援卡片與清單兩種版面。清單模式下每一列對應一個季度，整個年度可以一眼看完。 |
 
-在人生計畫檢視裡，你可以為每個年齡層設定人生目標。這些人生目標是年度計畫的起點，也可以直接拖曳到某個年份上。
+| <img src="docs/images/readme/zh/plan-year-split-goal-into-quarters.png" alt="把年度目標拆分為季度目標" width="380"> | <img src="docs/images/readme/zh/plan-year-drag-life-goal.png" alt="拖曳人生目標建立年度目標" width="380"> |
+| --- | --- |
+| 年度目標可以直接拆分為季度目標，不必重新輸入。季度目標會繼承父層目標，進度也會向上彙總到年度。 | 把人生目標拖曳到某個年份，即可建立年度目標；若該年度目標已經存在，則會建立關聯而不是重複建立。 |
 
-![年度計畫檢視的清單模式](docs/images/readme/zh/plan-year-list-quarter-goals.png)
+| <img src="docs/images/readme/zh/plan-month-list-weekly-tasks.png" alt="月度計畫檢視的清單模式" width="380"> | <img src="docs/images/readme/zh/plan-month-split-goal-into-weeks.png" alt="把月度目標拆分為每週任務" width="380"> |
+| --- | --- |
+| 月度計畫檢視同樣支援清單模式：按週列出當月每一週以及計畫完成的任務。 | 月度目標可以拆分為每週任務。這些週任務正是新的一周開始時「我的一天」推薦的候選。 |
 
-年度計畫檢視支援卡片與清單兩種版面。清單模式下每一列對應一個季度，整個年度可以一眼看完。
-
-![把年度目標拆分為季度目標](docs/images/readme/zh/plan-year-split-goal-into-quarters.png)
-
-年度目標可以直接拆分為季度目標，不必重新輸入。季度目標會繼承父層目標，進度也會向上彙總到年度。
-
-![拖曳人生目標建立年度目標](docs/images/readme/zh/plan-year-drag-life-goal.png)
-
-把人生目標拖曳到某個年份，即可建立年度目標；若該年度目標已經存在，則會建立關聯而不是重複建立。
-
-![月度計畫檢視的清單模式](docs/images/readme/zh/plan-month-list-weekly-tasks.png)
-
-月度計畫檢視同樣支援清單模式：按週列出當月每一週以及計畫完成的任務。
-
-![把月度目標拆分為每週任務](docs/images/readme/zh/plan-month-split-goal-into-weeks.png)
-
-月度目標可以拆分為每週任務。這些週任務正是新的一周開始時「我的一天」推薦的候選。
-
-![拖曳季度目標建立月度目標](docs/images/readme/zh/plan-month-drag-quarter-goal.png)
+<img src="docs/images/readme/zh/plan-month-drag-quarter-goal.png" alt="拖曳季度目標建立月度目標" width="380">
 
 把季度目標拖曳到某個月份，即可建立或關聯該月的月度目標，讓人從人生目標到週的鏈條始終連貫。
 
@@ -57,45 +45,37 @@ Plan to Day 讓規劃與執行留在同一個地方。你可以先寫下不同�
 
 「我的一天」是今天的工作台。它展示當天安排的任務，並允許你不離開檢視就加入更多待辦。
 
-![按小時查看當天的待辦事項](docs/images/readme/zh/my-day-hourly-tasks.png)
-
-任務按小時分組，一天的安排讀起來像行事曆而不是雜亂的清單。未完成的任務可以順延、改期或就地完成。
-
-![把週任務加入我的一天](docs/images/readme/zh/my-day-add-weekly-tasks.png)
-
-推薦按鈕會依據本週目標、未完成任務與本機規則給出建議。建議只是預覽：在你加入之前不會建立任何內容，加入後的每一條都會成為關聯到週目標的普通任務。
+| <img src="docs/images/readme/zh/my-day-hourly-tasks.png" alt="按小時查看當天的待辦事項" width="380"> | <img src="docs/images/readme/zh/my-day-add-weekly-tasks.png" alt="把週任務加入我的一天" width="380"> |
+| --- | --- |
+| 任務按小時分組，一天的安排讀起來像行事曆而不是雜亂的清單。未完成的任務可以順延、改期或就地完成。 | 推薦按鈕會依據本週目標、未完成任務與本機規則給出建議。建議只是預覽：在你加入之前不會建立任何內容，加入後的每一條都會成為關聯到週目標的普通任務。 |
 
 ### 我的行程
 
 行程檢視以時間軸展示某一天、本週或本月的任務。
 
-![當天的時間軸](docs/images/readme/zh/schedule-day-timeline.png)
+| <img src="docs/images/readme/zh/schedule-day-timeline.png" alt="當天的時間軸" width="380"> | <img src="docs/images/readme/zh/schedule-week-timeline.png" alt="本週的時間軸" width="380"> |
+| --- | --- |
 
-![本週的時間軸](docs/images/readme/zh/schedule-week-timeline.png)
-
-![本月的時間軸](docs/images/readme/zh/schedule-month-timeline.png)
+<img src="docs/images/readme/zh/schedule-month-timeline.png" alt="本月的時間軸" width="380">
 
 時間軸上的色塊可以拖到別的時間，也可以拉伸來改變時長。兩種操作都會修改任務本身的時間，而不是複製一份新的任務。
 
-![拖曳色塊調整任務時間](docs/images/readme/zh/schedule-drag-time-blocks.png)
-
-![拉伸色塊調整任務時長](docs/images/readme/zh/schedule-resize-time-blocks.png)
+| <img src="docs/images/readme/zh/schedule-drag-time-blocks.png" alt="拖曳色塊調整任務時間" width="380"> | <img src="docs/images/readme/zh/schedule-resize-time-blocks.png" alt="拉伸色塊調整任務時長" width="380"> |
+| --- | --- |
 
 當重複任務在時間軸上產生大量重複色塊時，可以在設定中隱藏重複執行個體，讓行程保持清爽易讀。
 
-![隱藏重複任務](docs/images/readme/zh/schedule-hide-duplicate-tasks.png)
+<img src="docs/images/readme/zh/schedule-hide-duplicate-tasks.png" alt="隱藏重複任務" width="380">
 
 ### 統計檢視
 
 回顧涵蓋日、週、月、年四個維度。每個檢視都會組合完成數量、趨勢與標籤分布。
 
-![日檢視統計](docs/images/readme/zh/statistics-day.png)
+| <img src="docs/images/readme/zh/statistics-day.png" alt="日檢視統計" width="380"> | <img src="docs/images/readme/zh/statistics-week.png" alt="週檢視統計" width="380"> |
+| --- | --- |
 
-![週檢視統計](docs/images/readme/zh/statistics-week.png)
-
-![月檢視統計](docs/images/readme/zh/statistics-month.png)
-
-![年檢視統計](docs/images/readme/zh/statistics-year.png)
+| <img src="docs/images/readme/zh/statistics-month.png" alt="月檢視統計" width="380"> | <img src="docs/images/readme/zh/statistics-year.png" alt="年檢視統計" width="380"> |
+| --- | --- |
 
 同一份資料可以用熱力圖、折線圖或標籤明細來閱讀，方便判斷這一週是否真的按計畫推進。
 
@@ -103,23 +83,18 @@ Plan to Day 讓規劃與執行留在同一個地方。你可以先寫下不同�
 
 任務存放在自訂清單中。清單可以改名、更換圖示並設定標籤，在其中建立的任務會自動繼承這些標籤。
 
-![編輯清單的名稱、圖示和標籤](docs/images/readme/zh/custom-list-edit-name-icon-tags.png)
-
-![清單中的任務會繼承清單的標籤](docs/images/readme/zh/custom-list-inherit-tags.png)
+| <img src="docs/images/readme/zh/custom-list-edit-name-icon-tags.png" alt="編輯清單的名稱、圖示和標籤" width="380"> | <img src="docs/images/readme/zh/custom-list-inherit-tags.png" alt="清單中的任務會繼承清單的標籤" width="380"> |
+| --- | --- |
 
 標籤也可以在任務上自由編輯，因此同一個任務可以同時屬於某個專案、某個情境與某個優先順序。
 
-![編輯任務的標籤](docs/images/readme/zh/tags-edit-task-tags.png)
+<img src="docs/images/readme/zh/tags-edit-task-tags.png" alt="編輯任務的標籤" width="380">
 
 ### 快速操作與垃圾桶
 
-右鍵點擊任務即可開啟最常用的操作：安排時間、調整優先順序、複製、移動，或在不開啟任務的情況下直接完成。
-
-![右鍵功能表中的快速操作](docs/images/readme/zh/context-menu-quick-actions.png)
-
-刪除的任務會先進入垃圾桶。需要時可以還原，確認不再需要後再徹底刪除。
-
-![在垃圾桶還原或徹底刪除任務](docs/images/readme/zh/trash-restore-or-delete-tasks.png)
+| <img src="docs/images/readme/zh/context-menu-quick-actions.png" alt="右鍵功能表中的快速操作" width="380"> | <img src="docs/images/readme/zh/trash-restore-or-delete-tasks.png" alt="在垃圾桶還原或徹底刪除任務" width="380"> |
+| --- | --- |
+| 右鍵點擊任務即可開啟最常用的操作：安排時間、調整優先順序、複製、移動，或在不開啟任務的情況下直接完成。 | 刪除的任務會先進入垃圾桶。需要時可以還原，確認不再需要後再徹底刪除。 |
 
 ## 安裝
 
