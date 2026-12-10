@@ -17,3 +17,6 @@ Thumbs.db
 
 # Build artifacts
 data.json
+
+# Assistant / tooling metadata (local only, never commit)
+.workbuddy/

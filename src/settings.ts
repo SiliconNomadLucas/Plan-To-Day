@@ -49,6 +49,13 @@ export interface ObsidianTodoSettings {
   planningIntensity: "light" | "balanced" | "high";
 }
 
+/** 影响日程视图渲染的显示开关。 */
+type ScheduleDisplaySettingKey =
+  | "showLunarCalendar"
+  | "showDailyRecurringInDaySchedule"
+  | "showDailyRecurringInWeekSchedule"
+  | "showDailyRecurringInMonthSchedule";
+
 export const DEFAULT_SETTINGS: ObsidianTodoSettings = {
   language: "zh",
   todoFolder: "todo",
@@ -194,13 +201,27 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
     } else if (key === "defaultListName") {
       if (typeof value !== "string") return;
       settings[key] = value;
-    } else if (key === "autoOpenOnStartup" || key === "showLunarCalendar" || key === "showDailyRecurringInDaySchedule" || key === "showDailyRecurringInWeekSchedule" || key === "showDailyRecurringInMonthSchedule") {
+    } else if (key === "autoOpenOnStartup") {
       if (typeof value !== "boolean") return;
       settings[key] = value;
+    } else if (key === "showLunarCalendar" || key === "showDailyRecurringInDaySchedule" || key === "showDailyRecurringInWeekSchedule" || key === "showDailyRecurringInMonthSchedule") {
+      if (typeof value !== "boolean") return;
+      await this.saveScheduleDisplaySetting(key, value);
+      return;
     } else {
       return;
     }
     await this.plugin.saveSettings();
+  }
+
+  /**
+   * 日程显示开关的统一入口：写设置 → 保存 → 立刻重渲染已打开的日程。
+   * 只调 saveSettings 是不够的：日程视图已经按旧设置渲染好了，不通知它就得重新加载插件才生效。
+   */
+  private async saveScheduleDisplaySetting(key: ScheduleDisplaySettingKey, value: boolean): Promise<void> {
+    this.plugin.settings[key] = value;
+    await this.plugin.saveSettings();
+    this.plugin.refreshScheduleViews();
   }
 
   private refreshSettings(): void {
@@ -358,8 +379,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
             toggle
               .setValue(this.plugin.settings.showLunarCalendar)
               .onChange(async (value) => {
-                this.plugin.settings.showLunarCalendar = value;
-                await this.plugin.saveSettings();
+                await this.saveScheduleDisplaySetting("showLunarCalendar", value);
               })
           );
       }
@@ -370,8 +390,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
         .addToggle((toggle) => toggle
           .setValue(this.plugin.settings.showDailyRecurringInDaySchedule)
           .onChange(async (value) => {
-            this.plugin.settings.showDailyRecurringInDaySchedule = value;
-            await this.plugin.saveSettings();
+            await this.saveScheduleDisplaySetting("showDailyRecurringInDaySchedule", value);
           }));
 
       new Setting(group)
@@ -380,8 +399,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
         .addToggle((toggle) => toggle
           .setValue(this.plugin.settings.showDailyRecurringInWeekSchedule)
           .onChange(async (value) => {
-            this.plugin.settings.showDailyRecurringInWeekSchedule = value;
-            await this.plugin.saveSettings();
+            await this.saveScheduleDisplaySetting("showDailyRecurringInWeekSchedule", value);
           }));
 
       new Setting(group)
@@ -390,8 +408,7 @@ export class ObsidianTodoSettingTab extends PluginSettingTab {
         .addToggle((toggle) => toggle
           .setValue(this.plugin.settings.showDailyRecurringInMonthSchedule)
           .onChange(async (value) => {
-            this.plugin.settings.showDailyRecurringInMonthSchedule = value;
-            await this.plugin.saveSettings();
+            await this.saveScheduleDisplaySetting("showDailyRecurringInMonthSchedule", value);
           }));
     });
 

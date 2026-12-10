@@ -9,6 +9,7 @@ function createTab() {
     settings: { ...DEFAULT_SETTINGS },
     saveSettings: vi.fn(async () => undefined),
     refreshLanguage: vi.fn(async () => undefined),
+    refreshScheduleViews: vi.fn(),
     taskService: { getStats: () => ({ total: 0, active: 0, completed: 0, deleted: 0 }) },
     tagService: { getAll: () => [] },
   };
@@ -60,8 +61,27 @@ describe("settings tab compatibility", () => {
     expect(plugin.settings.language).toBe("en");
     expect(plugin.saveSettings).toHaveBeenCalledTimes(4);
     expect(plugin.refreshLanguage).toHaveBeenCalledOnce();
+    // 农历开关改的是日程显示，必须立刻通知已打开的日程，不然要重载插件才生效。
+    expect(plugin.refreshScheduleViews).toHaveBeenCalledOnce();
     expect(update).toHaveBeenCalledOnce();
     expect(tab.getSettingDefinitions()[0]).toMatchObject({ heading: "Basic Settings" });
+  });
+
+  it("refreshes the open schedule after each daily-recurrence visibility toggle", async () => {
+    setLanguage("zh");
+    const { tab, plugin } = createTab();
+
+    await tab.setControlValue("showDailyRecurringInDaySchedule", false);
+    await tab.setControlValue("showDailyRecurringInWeekSchedule", false);
+    await tab.setControlValue("showDailyRecurringInMonthSchedule", false);
+    // 无关设置不应该触发日程重渲染。
+    await tab.setControlValue("autoOpenOnStartup", true);
+
+    expect(plugin.settings.showDailyRecurringInDaySchedule).toBe(false);
+    expect(plugin.settings.showDailyRecurringInWeekSchedule).toBe(false);
+    expect(plugin.settings.showDailyRecurringInMonthSchedule).toBe(false);
+    expect(plugin.refreshScheduleViews).toHaveBeenCalledTimes(3);
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(4);
   });
 
   it("switches the data folder through the plugin instead of writing the path directly", async () => {

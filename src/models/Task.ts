@@ -24,6 +24,7 @@ export interface Task {
   parentId?: string;
   planKind?: PlanKind;
   planPeriodKey?: string;
+  sortOrder?: number;
   status: TaskStatus;
 
   // 软删除字段

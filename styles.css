@@ -194,6 +194,28 @@
   /* No special styling needed */
 }
 
+/* My Day drag & drop (reuses the custom-list drag look) */
+
+/* Empty sections keep a strip so the section stays an easy drop target. */
+.todo-myday-group-list:empty {
+  min-height: 28px;
+}
+.todo-task-item.dragging {
+  opacity: 0.4;
+}
+
+.todo-task-item.drag-over {
+  box-shadow: inset 0 2px 0 var(--interactive-accent);
+}
+
+.todo-task-item.drag-over-after {
+  box-shadow: inset 0 -2px 0 var(--interactive-accent);
+}
+
+.todo-myday-group.drag-over {
+  box-shadow: inset 0 2px 0 var(--interactive-accent);
+}
+
 .todo-quick-add {
   flex: 0 0 auto;
   padding: 10px 14px;
@@ -2654,6 +2676,7 @@
 }
 .todo-schedule-grid {
   display: grid;
+  position: relative;
   grid-template-columns: repeat(7, 1fr);
   grid-template-rows: repeat(var(--schedule-rows, 6), 1fr);
   height: 100%;
@@ -2723,6 +2746,100 @@
 .todo-month-task-rec svg {
   width: 10px;
   height: 10px;
+}
+
+/* 月视图：当天任务装不下时，这一格原地展开把全部任务列出来。
+   与单元格同底色、同边框粗细，不加描环，靠尺寸生长和一层极淡的投影表达状态。 */
+.todo-month-day-panel {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  box-shadow: 0 1px 3px var(--background-modifier-box-shadow);
+  animation: todo-month-panel-grow 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* 周末格子的底色不一样，展开后也要保持一致 */
+.todo-month-day-panel.todo-month-day-panel-weekend {
+  background: var(--background-secondary);
+}
+@keyframes todo-month-panel-grow {
+  from {
+    left: var(--todo-month-panel-from-left);
+    top: var(--todo-month-panel-from-top);
+    width: var(--todo-month-panel-from-width);
+    height: var(--todo-month-panel-from-height);
+  }
+}
+.todo-month-day-panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.todo-month-day-panel-date {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 12px;
+}
+.todo-month-day-panel-date.is-today {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+.todo-month-day-panel-weekday {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.todo-month-day-panel-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.todo-month-day-panel-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+}
+/* 展开后的条目沿用格子里的任务卡配色，只是允许标题换行、字号提一档 */
+.todo-month-day-panel-card {
+  align-items: flex-start;
+  padding: 3px 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.todo-month-day-panel-card .todo-month-task-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.todo-month-day-panel-time {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
 }
 .todo-task-list.todo-trash-active {
   padding: 0;
@@ -4165,6 +4282,11 @@
 .todo-quarter-goal-drop-zone.is-active{display:flex}
 .todo-quarter-goal-drop-zone.is-active:hover{background:color-mix(in srgb,var(--interactive-accent) 12%,transparent);color:var(--text-normal)}
 .todo-goal-card.todo-goal-card-drop-hover{border-color:var(--interactive-accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--interactive-accent) 30%, transparent)}
+/* manual reorder: grab cursor, faded source, accent insertion line */
+.todo-goal-card[draggable="true"]{cursor:grab}
+.todo-goal-card.todo-goal-card-dragging{opacity:.45;cursor:grabbing}
+.todo-goal-card.drop-before{box-shadow:inset 0 2px 0 var(--interactive-accent)}
+.todo-goal-card.drop-after{box-shadow:inset 0 -2px 0 var(--interactive-accent)}
 /* ===== Goal Plan Add Entry (step 5) ===== */
 /* ===== Goal Plan Card Body / Expand (step 7) ===== */
 .todo-goal-card-body{display:block;padding:8px 0 4px;overflow:visible;max-height:none;transition:max-height 0.25s ease, opacity 0.2s ease;opacity:1}
@@ -4478,3 +4600,19 @@
 .todo-rec-interval-input{width:50px}
 .todo-review-stat-clickable{cursor:pointer}
 .todo-goal-scroll-target{height:0}
+
+/* 人生计划：拖拽目标调整年龄 */
+.todo-life-timeline{position:relative}
+.todo-life-card{cursor:grab}
+.todo-life-card:active{cursor:grabbing}
+.todo-life-card.is-drag-source{opacity:.35}
+.todo-life-card-ghost{position:fixed;z-index:1000;margin:0;pointer-events:none;cursor:grabbing;opacity:.96;border-color:var(--interactive-accent);box-shadow:0 10px 28px rgba(0,0,0,.28);transform:scale(1.02)}
+.todo-life-card-ghost .todo-checkbox{pointer-events:none}
+.todo-life-drop-guide{position:absolute;right:12px;height:2px;margin-top:-1px;border-radius:1px;background:var(--interactive-accent);pointer-events:none;z-index:4;box-shadow:0 0 8px color-mix(in srgb,var(--interactive-accent) 55%,transparent)}
+.todo-life-drop-guide::before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--interactive-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--interactive-accent) 22%,transparent)}
+.todo-life-drop-badge{position:fixed;z-index:1001;display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--interactive-accent);color:var(--text-on-accent);font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.todo-life-node.is-drop-target .todo-life-dot{border-color:var(--interactive-accent);background:var(--interactive-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--interactive-accent) 20%,transparent);transform:scale(1.12);transition:transform .12s}
+.todo-life-node.is-drop-target .todo-life-age-num{color:var(--interactive-accent)}
+.todo-life-node.is-drop-target .todo-life-content-col{border-radius:var(--radius-s);background:color-mix(in srgb,var(--interactive-accent) 7%,transparent)}
+.todo-life-timeline.todo-life-dragging{cursor:grabbing}
+body.todo-life-drag-lock{user-select:none;-webkit-user-select:none}

@@ -380,6 +380,16 @@ export default class ObsidianTodoPlugin extends Plugin {
     }
   }
 
+  /**
+   * 刷新已打开的日程视图（设置页切换「显示农历 / 每日重复任务」后调用）。
+   * 没有打开日程时什么也不做，因此不会影响其它视图。
+   */
+  refreshScheduleViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TODO)) {
+      if (leaf.view instanceof TodoView) leaf.view.refreshScheduleIfActive();
+    }
+  }
+
   private canRefreshSyncedViews(): boolean {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_TODO);
     return !document.querySelector(".modal-container") && leaves.every((leaf) =>

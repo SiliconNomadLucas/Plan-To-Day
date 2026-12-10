@@ -469,5 +469,6 @@ export const en: Record<string, string> = {
   "{label} 目标": "{label} Goals",
   "完成 1 个任务": "Completed 1 task",
   "完成 {count} 个任务": "Completed {count} tasks",
-  "：": ": ",
+  "：": ": ",  "拖动以调整年龄": "Drag to change the target age", "拖动以调整年龄或顺序": "Drag to change the age or order",
+
 };

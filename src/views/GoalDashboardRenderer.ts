@@ -8,6 +8,7 @@ import { shiftGoalPeriodKey, summarizeGoalPeriod, getLifeGoalsForYear } from "..
 import { localizedPeriodLabel, localizedSubGroupLabel } from "../utils/plan-labels";
 import { formatMonthLong, localizeDom, message, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
+import { goalCardScrollDelta, orderGoalCards, reorderGoalCardIds } from "../utils/goal-cards";
 
 interface GoalDashboardHost {
   getTaskListEl(): HTMLDivElement;
@@ -39,6 +40,12 @@ export class GoalDashboardRenderer {
   periodKey: string | null = null;
   private expandedGoalIds = new Set<string>();
   private goalRenderToken = 0;
+  // Drag state for manual card ordering. Kept on the instance so it survives the
+  // re-render that follows a drop (and so a source-goal drag never starts one).
+  private draggingSourceGoal = false;
+  private draggingGoalCardId: string | null = null;
+  private goalDragPointerY: number | null = null;
+  private goalAutoScrollFrame: number | null = null;
 
   constructor(
     private readonly plugin: TodoPluginLike,
@@ -171,12 +178,11 @@ export class GoalDashboardRenderer {
     }
 
     let linkDropZone: HTMLDivElement | null = null;
-    let isDraggingSourceGoal = false;
     // 来源目标卡片区（月度=季度目标 / 年度=当年人生目标），拖拽卡片到下方投放区创建同名子目标
     if (linkSource && isCardMode) {
       const source = linkSource;
       goalContent.addEventListener("dragover", (ev) => {
-        if (!isDraggingSourceGoal) return;
+        if (!this.draggingSourceGoal) return;
         const rect = goalContent.getBoundingClientRect();
         const edge = 56;
         let delta = 0;
@@ -200,12 +206,12 @@ export class GoalDashboardRenderer {
         }
         sourceCard.addEventListener("dragstart", (ev) => {
           ev.dataTransfer!.setData("text/plain", sourceGoal.id);
-          isDraggingSourceGoal = true;
+          this.draggingSourceGoal = true;
           sourceCard.addClass("dragging");
           linkDropZone?.addClass("is-active");
         });
         sourceCard.addEventListener("dragend", () => {
-          isDraggingSourceGoal = false;
+          this.draggingSourceGoal = false;
           sourceCard.removeClass("dragging");
           linkDropZone?.removeClass("is-active");
         });
@@ -259,7 +265,7 @@ export class GoalDashboardRenderer {
     })(), "GoalDashboardRenderer interaction"); });
 
     const goalAllTags = this.plugin.tagService.getAll();
-    const sorted = periodTasks.slice().sort((a, b) => (b.isImportant ? 1 : 0) - (a.isImportant ? 1 : 0));
+    const sorted = orderGoalCards(periodTasks);
 
     if (this.plugin.settings.goalViewMode === "list") {
       const contentEl = goalContent.createDiv({ cls: "todo-goal-list-content" });
@@ -267,6 +273,21 @@ export class GoalDashboardRenderer {
     } else {
     const cards = goalContent.createDiv({ cls: "todo-goal-cards" });
     cards.createDiv({ cls: "todo-goal-scroll-target" });
+
+    // Dropping into the gap below the last card appends the dragged card.
+    cards.addEventListener("dragover", (ev) => {
+      if (!this.draggingGoalCardId) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      this.goalDragPointerY = ev.clientY;
+    });
+    cards.addEventListener("drop", (ev) => { runAsyncAction((async () => {
+      const movedId = this.draggingGoalCardId;
+      if (!movedId) return;
+      ev.preventDefault();
+      this.clearGoalDropHints();
+      await this.commitGoalReorder(kind, movedId, null, false);
+    })(), "GoalDashboardRenderer interaction"); });
 
     if (sorted.length === 0) {
       const guide = cards.createDiv({ cls: "todo-goal-guide" });
@@ -303,9 +324,14 @@ export class GoalDashboardRenderer {
       // Drop handler: associate dragged source goal (quarter for month view / life for year view) with this goal
       if ((kind === "month" && goal.planKind === "month") || (kind === "year" && goal.planKind === "year")) {
         const acceptKind: PlanKind = kind === "month" ? "quarter" : "life";
-        card.addEventListener("dragover", (ev) => { ev.preventDefault(); card.addClass("todo-goal-card-drop-hover"); });
+        card.addEventListener("dragover", (ev) => {
+          if (!this.draggingSourceGoal) return;
+          ev.preventDefault();
+          card.addClass("todo-goal-card-drop-hover");
+        });
         card.addEventListener("dragleave", () => { card.removeClass("todo-goal-card-drop-hover"); });
         card.addEventListener("drop", (ev) => { runAsyncAction((async () => {
+          if (!this.draggingSourceGoal) return;
           ev.preventDefault();
           card.removeClass("todo-goal-card-drop-hover");
           const dragId = ev.dataTransfer?.getData("text/plain");
@@ -316,6 +342,56 @@ export class GoalDashboardRenderer {
           }
         })(), "GoalDashboardRenderer interaction"); });
       }
+
+      // Manual order: dragging one of these cards before/after another card moves
+      // it in the list and persists the new order as sortOrder. Dragging a parent
+      // goal from the source section is handled above and never reaches this.
+      card.setAttribute("draggable", "true");
+      card.addEventListener("dragstart", (ev) => {
+        if (this.draggingSourceGoal) {
+          ev.preventDefault();
+          return;
+        }
+        this.draggingGoalCardId = goal.id;
+        this.goalDragPointerY = ev.clientY;
+        if (ev.dataTransfer) {
+          ev.dataTransfer.setData("text/plain", goal.id);
+          ev.dataTransfer.effectAllowed = "move";
+        }
+        card.addClass("todo-goal-card-dragging");
+        this.startGoalCardAutoScroll();
+      });
+      card.addEventListener("dragend", () => {
+        this.draggingGoalCardId = null;
+        card.removeClass("todo-goal-card-dragging");
+        this.clearGoalDropHints();
+        this.stopGoalCardAutoScroll();
+      });
+      card.addEventListener("dragover", (ev) => {
+        if (!this.draggingGoalCardId || this.draggingGoalCardId === goal.id) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        this.goalDragPointerY = ev.clientY;
+        const rect = card.getBoundingClientRect();
+        const before = ev.clientY < rect.top + rect.height / 2;
+        this.clearGoalDropHints(card);
+        card.addClass(before ? "drop-before" : "drop-after");
+      });
+      card.addEventListener("dragleave", () => {
+        card.removeClass("drop-before");
+        card.removeClass("drop-after");
+      });
+      card.addEventListener("drop", (ev) => { runAsyncAction((async () => {
+        const movedId = this.draggingGoalCardId;
+        if (!movedId || movedId === goal.id) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const rect = card.getBoundingClientRect();
+        const before = ev.clientY < rect.top + rect.height / 2;
+        this.clearGoalDropHints();
+        await this.commitGoalReorder(kind, movedId, goal.id, before);
+      })(), "GoalDashboardRenderer interaction"); });
 
             // row1: checkbox + title + right-aligned parent/tags
       const row1 = card.createDiv({ cls: "todo-goal-card-row" });
@@ -622,6 +698,72 @@ export class GoalDashboardRenderer {
       });
     }
     return true;
+  }
+
+  /** Goals of the dashboard period in display order (manual order first). */
+  private orderedPeriodGoals(kind: "year" | "month"): Task[] {
+    const periodKey = this.periodKey ?? "";
+    return orderGoalCards(
+      this.plugin.taskService.getAll().filter((task) =>
+        task.planKind === kind && task.planPeriodKey === periodKey && !task.isDeleted && !task.isRecurrenceTemplate
+      ),
+    );
+  }
+
+  /** Persists the dragged card's new position as sortOrder and re-renders in place. */
+  private async commitGoalReorder(
+    kind: "year" | "month",
+    movedId: string,
+    targetId: string | null,
+    before: boolean,
+  ): Promise<void> {
+    // The drop re-renders the list, so the dragged element is detached and its
+    // dragend may never fire: clear the drag state here instead of relying on it.
+    this.draggingGoalCardId = null;
+    this.stopGoalCardAutoScroll();
+    const ordered = this.orderedPeriodGoals(kind);
+    const ids = ordered.map((goal) => goal.id);
+    const nextIds = reorderGoalCardIds(ids, movedId, targetId, before);
+    if (nextIds.join("\u0000") === ids.join("\u0000")) return;
+
+    const updates: Array<{ id: string; changes: Partial<Task> }> = [];
+    nextIds.forEach((id, index) => {
+      const goal = ordered.find((item) => item.id === id);
+      if (goal && goal.sortOrder !== index) updates.push({ id, changes: { sortOrder: index } });
+    });
+    if (updates.length === 0) return;
+    await this.plugin.taskService.updateMany(updates);
+    await this.renderGoalDashboard(kind, true);
+  }
+
+  private clearGoalDropHints(keep?: HTMLElement): void {
+    this.taskListEl.querySelectorAll<HTMLElement>(".todo-goal-card").forEach((card) => {
+      if (keep && card === keep) return;
+      card.removeClass("drop-before");
+      card.removeClass("drop-after");
+    });
+  }
+
+  private startGoalCardAutoScroll(): void {
+    if (this.goalAutoScrollFrame !== null) return;
+    const tick = () => {
+      this.goalAutoScrollFrame = window.requestAnimationFrame(tick);
+      const pointerY = this.goalDragPointerY;
+      const scroller = this.taskListEl.querySelector<HTMLElement>(".todo-goal-scroll-content");
+      if (pointerY === null || !scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      const delta = goalCardScrollDelta(pointerY, rect.top, rect.bottom);
+      if (delta !== 0) scroller.scrollTop += delta;
+    };
+    this.goalAutoScrollFrame = window.requestAnimationFrame(tick);
+  }
+
+  private stopGoalCardAutoScroll(): void {
+    if (this.goalAutoScrollFrame !== null) {
+      window.cancelAnimationFrame(this.goalAutoScrollFrame);
+      this.goalAutoScrollFrame = null;
+    }
+    this.goalDragPointerY = null;
   }
 
   private refreshGoalCardAndStats(goalId: string, kind: "year" | "month"): void {

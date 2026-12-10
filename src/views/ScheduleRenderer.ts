@@ -2,9 +2,11 @@ import type { Task } from "../models/Task";
 import type { TodoPluginLike } from "./TodoView";
 import { extractLocalDate } from "../utils/recurrence";
 import { getLunarDisplayText, isLunarSpecialDay } from "../utils/lunar";
-import { isChinese, t, weekdayHeaderWidth, weekdayLabels } from "../i18n";
+import { formatDate as formatIntlDate, formatTime, isChinese, t, weekdayHeaderWidth, weekdayLabels } from "../i18n";
 import { setIcon } from "obsidian";
 import { layoutOverlappingTasks } from "../utils/schedule";
+import { monthCellExpandGeometry, monthCellExpandWidth, monthCellNeedsExpand } from "../utils/month-cell-expand";
+import { buildTagRankMap, sortTasksByTag } from "../utils/tag-order";
 import { runAsyncAction } from "../utils/async-action";
 
 export interface ScheduleDateState {
@@ -37,12 +39,18 @@ export interface ScheduleRendererCallbacks {
 }
 
 export class ScheduleRenderer {
+  /** 月视图里「当天任务装不下」时，原地展开在该格之上列全部任务的面板。 */
+  private monthDayPanel: HTMLElement | null = null;
+  /** 离开单元格后延迟收起，留出把指针移进面板的时间。 */
+  private monthDayPanelTimer: number | null = null;
+
   constructor(
     private readonly plugin: TodoPluginLike,
     private readonly callbacks: ScheduleRendererCallbacks,
   ) {}
 
   renderMonth(container: HTMLDivElement, state: ScheduleDateState): void {
+    this.dismissMonthDayPanel();
     const weekdays = weekdayLabels(0, weekdayHeaderWidth());
     const weekdaysEl = container.createDiv({ cls: "todo-schedule-weekdays" });
     for (const weekday of weekdays) weekdaysEl.createSpan({ text: weekday });
@@ -79,27 +87,47 @@ export class ScheduleRenderer {
 
     const tasks = this.plugin.taskService.getAll()
       .filter((task) => this.callbacks.isVisibleInSchedule(task, "month") && task.dueDate);
+    const tasksByDate = new Map<string, Task[]>();
     for (const task of tasks) {
       const taskDate = extractLocalDate(task.dueDate!);
-    const target = grid.querySelector<HTMLElement>(`[data-date-str="${taskDate}"] .todo-schedule-cell-tasks`);
+      const collected = tasksByDate.get(taskDate);
+      if (collected) collected.push(task);
+      else tasksByDate.set(taskDate, [task]);
+    }
+
+    // 一天里的任务按标签分组排序（事业 → … → 杂务 → 无标签）。单元格和展开面板共用
+    // 这一个顺序，所以格子里露出来的前几条始终是清单的开头。
+    const rankById = buildTagRankMap(this.plugin.tagService.getAll());
+    for (const [dateStr, dayTasks] of tasksByDate) {
+      tasksByDate.set(dateStr, sortTasksByTag(dayTasks, rankById));
+    }
+
+    for (const [dateStr, dayTasks] of tasksByDate) {
+      const target = grid.querySelector<HTMLElement>(`[data-date-str="${dateStr}"]`)
+        ?.querySelector<HTMLElement>(".todo-schedule-cell-tasks");
       if (!target) continue;
-      const color = this.callbacks.getTaskBlockColor(task);
-      const card = target.createDiv({ cls: "todo-month-task-card" + (task.isCompleted ? " todo-schedule-completed" : "") });
-      card.style.backgroundColor = color;
-      card.style.color = this.callbacks.getContrastColor(color);
-      card.createSpan({ cls: "todo-month-task-title", text: task.title });
-      if (task.recurrence) {
-        const recurrenceIcon = card.createSpan({ cls: "todo-month-task-rec" });
-        setIcon(recurrenceIcon, "repeat");
+      for (const task of dayTasks) {
+        const color = this.callbacks.getTaskBlockColor(task);
+        const card = target.createDiv({ cls: "todo-month-task-card" + (task.isCompleted ? " todo-schedule-completed" : "") });
+        card.style.backgroundColor = color;
+        card.style.color = this.callbacks.getContrastColor(color);
+        card.createSpan({ cls: "todo-month-task-title", text: task.title });
+        if (task.recurrence) {
+          const recurrenceIcon = card.createSpan({ cls: "todo-month-task-rec" });
+          setIcon(recurrenceIcon, "repeat");
+        }
+        card.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this.callbacks.openTask(task.id);
+        });
       }
-      card.addEventListener("click", (event) => {
-        event.stopPropagation();
-        this.callbacks.openTask(task.id);
-      });
+      // 单元格高度固定，任务多时会被裁掉；悬停时把这一格原地展开，列出当天全部任务。
+      this.watchMonthCellOverflow(target.parentElement ?? target, dateStr, dayTasks);
     }
   }
 
   renderDay(container: HTMLDivElement, state: ScheduleDateState): void {
+    this.dismissMonthDayPanel();
     const hourHeight = 60;
     const dateStr = formatDate(new Date(state.year, state.month, state.date));
     const allTasks = this.plugin.taskService.getAll();
@@ -185,6 +213,7 @@ export class ScheduleRenderer {
   }
 
   renderWeek(container: HTMLDivElement, state: ScheduleDateState): void {
+    this.dismissMonthDayPanel();
     const hourHeight = 60;
     const referenceDate = new Date(state.year, state.month, state.date);
     const dayOfWeek = referenceDate.getDay() || 7;
@@ -300,6 +329,125 @@ export class ScheduleRenderer {
       grid.querySelector<HTMLElement>(`[data-task-id="${scrollTarget.taskId}"]`)?.scrollIntoView({ block: "center" });
     }
     this.callbacks.consumeScrollTarget();
+  }
+
+  /**
+   * 给任务装不下的日期单元格挂原地展开。判断放在 mouseenter 里做：
+   * 单元格高度由网格决定，只有真正溢出（scrollHeight 大于 clientHeight）时才展开，
+   * 能装下就不打扰用户。
+   */
+  private watchMonthCellOverflow(cell: HTMLElement, dateStr: string, tasks: Task[]): void {
+    cell.addEventListener("mouseenter", () => {
+      if (!monthCellNeedsExpand(cell.scrollHeight, cell.clientHeight)) {
+        this.dismissMonthDayPanel();
+        return;
+      }
+      this.openMonthDayPanel(cell, dateStr, tasks);
+    });
+    cell.addEventListener("mouseleave", () => this.scheduleMonthDayPanelDismiss());
+  }
+
+  /**
+   * 把这一格原地展开：面板与单元格同底色、同边框粗细，起点和左上角都对齐单元格，
+   * 所以看起来是这个格子自己长大，而不是旁边另开一个浮层。
+   */
+  private openMonthDayPanel(cell: HTMLElement, dateStr: string, tasks: Task[]): void {
+    this.dismissMonthDayPanel();
+    const grid = cell.parentElement;
+    if (!grid) return;
+    const width = monthCellExpandWidth(cell.offsetWidth, grid.clientWidth);
+    if (width <= 0) return;
+
+    const panel = grid.createDiv({ cls: "todo-month-day-panel" });
+    if (cell.hasClass("todo-schedule-weekend")) panel.addClass("todo-month-day-panel-weekend");
+    panel.style.width = width + "px";
+
+    const [year, month, day] = dateStr.split("-").map(Number);
+    const date = new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+
+    const head = panel.createDiv({ cls: "todo-month-day-panel-head" });
+    const dateEl = head.createSpan({ cls: "todo-month-day-panel-date", text: String(day ?? 1) });
+    if (cell.hasClass("todo-schedule-today")) dateEl.addClass("is-today");
+    head.createSpan({ cls: "todo-month-day-panel-weekday", text: formatIntlDate(date, { weekday: "long" }) });
+    head.createSpan({ cls: "todo-month-day-panel-count", text: String(tasks.length) });
+
+    const list = panel.createDiv({ cls: "todo-month-day-panel-list" });
+    for (const task of tasks) {
+      const color = this.callbacks.getTaskBlockColor(task);
+      const card = list.createDiv({
+        cls: "todo-month-task-card todo-month-day-panel-card" + (task.isCompleted ? " todo-schedule-completed" : ""),
+      });
+      card.style.backgroundColor = color;
+      card.style.color = this.callbacks.getContrastColor(color);
+      card.createSpan({ cls: "todo-month-task-title", text: task.title });
+      if (task.recurrence) {
+        const recurrenceIcon = card.createSpan({ cls: "todo-month-task-rec" });
+        setIcon(recurrenceIcon, "repeat");
+      }
+      card.createSpan({ cls: "todo-month-day-panel-time", text: this.taskTimeLabel(task) });
+      card.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.dismissMonthDayPanel();
+        this.callbacks.openTask(task.id);
+      });
+    }
+
+    panel.addEventListener("mouseenter", () => this.cancelMonthDayPanelDismiss());
+    panel.addEventListener("mouseleave", () => this.scheduleMonthDayPanelDismiss());
+
+    this.monthDayPanel = panel;
+    const cellRect = {
+      left: cell.offsetLeft,
+      top: cell.offsetTop,
+      width: cell.offsetWidth,
+      height: cell.offsetHeight,
+    };
+    const box = monthCellExpandGeometry(
+      cellRect,
+      { width: grid.clientWidth, height: grid.clientHeight },
+      { width, height: panel.offsetHeight },
+    );
+    // 面板内边距与单元格相同，所以日期偏移要扣掉那 4px。
+    head.style.paddingLeft = Math.max(0, box.headerLeft - 4) + "px";
+    // 起手尺寸写成变量，由 keyframes 从单元格原尺寸长到目标尺寸。
+    panel.style.setProperty("--todo-month-panel-from-left", cellRect.left + "px");
+    panel.style.setProperty("--todo-month-panel-from-top", cellRect.top + "px");
+    panel.style.setProperty("--todo-month-panel-from-width", cellRect.width + "px");
+    panel.style.setProperty("--todo-month-panel-from-height", cellRect.height + "px");
+    panel.style.left = box.left + "px";
+    panel.style.top = box.top + "px";
+    panel.style.width = box.width + "px";
+    panel.style.height = box.height + "px";
+  }
+
+  private dismissMonthDayPanel(): void {
+    this.cancelMonthDayPanelDismiss();
+    this.monthDayPanel?.remove();
+    this.monthDayPanel = null;
+  }
+
+  private scheduleMonthDayPanelDismiss(): void {
+    this.cancelMonthDayPanelDismiss();
+    this.monthDayPanelTimer = window.setTimeout(() => {
+      this.monthDayPanelTimer = null;
+      this.monthDayPanel?.remove();
+      this.monthDayPanel = null;
+    }, 140);
+  }
+
+  private cancelMonthDayPanelDismiss(): void {
+    if (this.monthDayPanelTimer === null) return;
+    window.clearTimeout(this.monthDayPanelTimer);
+    this.monthDayPanelTimer = null;
+  }
+
+  private taskTimeLabel(task: Task): string {
+    if (!task.dueDate) return t("全天");
+    const raw = task.dueDate;
+    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + "T00:00:00" : raw);
+    if (Number.isNaN(date.getTime())) return t("全天");
+    if (!date.getHours() && !date.getMinutes()) return t("全天");
+    return formatTime(date);
   }
 
   private getCellDate(

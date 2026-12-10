@@ -122,7 +122,8 @@ import type { RecurrenceSeriesService } from "../services/RecurrenceSeriesServic
 import { AIRecommendationView } from "./AIRecommendationView";
 import { TodoDetailSidebarView, VIEW_TYPE_TODO_DETAIL } from "./TodoDetailSidebarView";
 import { TodoNavView, VIEW_TYPE_TODO_NAV } from "./TodoNavView";
-import { sortTasks, getMyDayGroupFromTime } from "../utils/sort";
+import { sortTasks } from "../utils/sort";
+import { applyMyDayOrder, getMyDayTaskGroup, insertTaskAt, myDayDragScrollDelta, myDayGroupWindow, nearestRangeIndex, orderMyDayTasks } from "../utils/my-day";
 import type { SortConfig, SortField, SortDirection } from "../utils/sort";
 import { IconPickerModal } from "../ui/IconPickerModal";
 import { CreateListModal } from "../ui/CreateListModal";
@@ -186,6 +187,7 @@ export interface TodoPluginLike {
     refreshRecurrenceInstances(): Promise<number>;
     getByListId(listId: string): Task[];
     update(id: string, changes: Partial<Task>): Promise<Task | null>;
+    updateMany(updates: Array<{ id: string; changes: Partial<Task> }>): Promise<void>;
     syncRecurrenceSchedule(taskId: string, startDate: string | null, dueDate: string | null): Promise<number>;
     syncRecurrenceProperties(taskId: string, changes: Partial<Task>): Promise<number>;
     create(fields: Partial<Task>): Promise<Task>;
@@ -314,6 +316,9 @@ export class TodoView extends ItemView {
   private reviewDate!: number;
   private reviewFilter: { type: "date" | "overdue" | "tag"; value: string; label: string; dateField?: "dueDate" | "completedAt" } | null = null;
   private myDayViewDate: string | null = null;
+  private myDayDragTaskId: string | null = null;
+  private myDayDragPointerY: number | null = null;
+  private myDayAutoScrollFrame: number | null = null;
   private timeLineTimer: number | null = null;
   private dragState: ScheduleDragState | null = null;
   private _onDragMove: ((ev: MouseEvent) => void) | null = null;
@@ -375,6 +380,7 @@ export class TodoView extends ItemView {
         else await this.plugin.taskService.complete(task.id);
       },
       openTask: (taskId) => this.openPlanTask(taskId),
+      updateTasks: async (updates) => { await this.plugin.taskService.updateMany(updates); },
     });
     this.reviewRenderer = new ReviewRenderer(plugin, (filter) => this.navigateWithFilter(filter));
     this.scheduleRenderer = new ScheduleRenderer(
@@ -817,7 +823,9 @@ export class TodoView extends ItemView {
     if (!this.canRefreshFromExternalChange()) return false;
     const scroll = this.taskListEl.scrollTop;
     const listScroll = this.listItemsEl?.scrollTop ?? 0;
-    const nestedScroll = [".todo-time-grid", ".todo-schedule-week-grid", ".todo-review-content", ".todo-goal-scroll-content", ".todo-goal-quarter-scroll"]
+    // .todo-myday-content is a nested scroller too: the My Day list scrolls inside it,
+    // while .todo-task-list itself is overflow:hidden for that view.
+    const nestedScroll = [".todo-myday-content", ".todo-time-grid", ".todo-schedule-week-grid", ".todo-review-content", ".todo-goal-scroll-content", ".todo-goal-quarter-scroll"]
       .map((selector) => {
         const element = this.taskListEl.querySelector<HTMLElement>(selector);
         return { selector, top: element?.scrollTop ?? 0, left: element?.scrollLeft ?? 0 };
@@ -902,6 +910,18 @@ export class TodoView extends ItemView {
       this.taskListEl.createDiv({ cls: "todo-empty-state", text: t("视图已重置，请重新导航") });
     }
 
+  }
+
+  /**
+   * 日程显示设置（每日重复任务、农历）切换后原地重渲染日程区。
+   * 不走 refreshAll：那会关掉详情面板、清掉选中任务，而改一个显示开关不该有这种副作用。
+   */
+  refreshScheduleIfActive(): boolean {
+    if (this.plugin.settings.activeViewNav !== "schedule") return false;
+    this.scheduleScrollTarget = "preserve";
+    this.renderScheduleView();
+    this.refreshScheduleSidebarIfOpen();
+    return true;
   }
 
   private async navigateWithFilter(filter: { type: "date" | "overdue" | "tag"; value: string; label: string; dateField?: "dueDate" | "completedAt" }): Promise<void> {
@@ -1729,6 +1749,11 @@ private async activateNav(nav: ViewNav): Promise<void> {
   }
 
   private async renderTasks(view: ViewNav | "list"): Promise<void> {
+    // My Day scrolls inside .todo-myday-content. Read the position BEFORE any DOM
+    // mutation: dropping .todo-myday-active turns that element from a constrained
+    // flex child into an auto-height block, so the browser clamps its scrollTop to
+    // 0 the moment it re-lays out - which made the capture below always read 0.
+    const myDayScrollTop = this.taskListEl.querySelector<HTMLElement>(".todo-myday-content")?.scrollTop ?? 0;
     if (view === "plan" && this.activePlanKind) {
       this.sortBtnEl.addClass("todo-is-hidden");
       this.updateQuickPlaceholder();
@@ -1785,7 +1810,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
 
     // My Day: render grouped view
     if (currentView === "myday") {
-      await this.renderMyDayGroups(tasks);
+      await this.renderMyDayGroups(tasks, myDayScrollTop);
       return;
     }
 
@@ -1936,7 +1961,7 @@ private async activateNav(nav: ViewNav): Promise<void> {
     }
   }
 
-private async renderMyDayGroups(tasks: Task[]): Promise<void> {
+private async renderMyDayGroups(tasks: Task[], scrollTop = 0): Promise<void> {
     this.taskListEl.addClass("todo-myday-active");
 
     // The date bar lives outside the scrolling area so it stays visible no matter
@@ -1960,6 +1985,23 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     updateMyDayTitle();
 
     const contentEl = this.taskListEl.createDiv({ cls: "todo-myday-content" });
+
+    // Capture phase: rows stop dragover propagation, but the scroller still needs
+    // the pointer position to auto-scroll while a task is dragged near an edge.
+    contentEl.addEventListener("dragover", (ev) => {
+      if (!this.myDayDragTaskId) return;
+      ev.preventDefault();
+      this.myDayDragPointerY = ev.clientY;
+    }, true);
+
+    // Fallback for drops that hit no row and no section header (an empty section's
+    // band, the padding or the gap between sections): route them to the nearest
+    // section instead of silently ignoring the drop.
+    contentEl.addEventListener("drop", (ev) => {
+      if (!this.myDayDragTaskId) return;
+      ev.preventDefault();
+      this.dropMyDayOnNearestGroup(ev.clientY);
+    });
 
     const refreshMyDay = async () => {
       this.taskListEl.empty();
@@ -1995,13 +2037,12 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
     }
 
     MYDAY_GROUPS.forEach(({ key, label }) => {
-      const groupTasks = sorted.filter((task) => (
-        task.startDate || task.dueDate ? getMyDayGroupFromTime(task.startDate, task.dueDate) : task.myDayGroup || "allday"
-      ) === key);
+      const groupTasks = orderMyDayTasks(sorted.filter((task) => getMyDayTaskGroup(task) === key));
       const incomplete = groupTasks.filter((t) => !t.isCompleted);
       const completed = groupTasks.filter((t) => t.isCompleted);
 
       const groupEl = contentEl.createDiv({ cls: "todo-myday-group" });
+      groupEl.dataset.myDayGroup = key;
       const groupHeaderEl = groupEl.createDiv({ cls: "todo-myday-group-header" });
       groupHeaderEl.createSpan({ cls: "todo-myday-group-label", text: t(label) });
       groupHeaderEl.createSpan({ cls: "todo-myday-group-count", text: `${incomplete.length}` });
@@ -2009,8 +2050,176 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       const listEl = groupEl.createDiv({ cls: "todo-myday-group-list" });
       incomplete.forEach((task) => this.renderTaskRow(listEl, task, "myday"));
       completed.forEach((task) => this.renderTaskRow(listEl, task, "myday"));
+      this.setupMyDayGroupDrop(groupEl);
     });
+    contentEl.scrollTop = scrollTop;
+    if (scrollTop > 0) {
+      // A second pass on the next frame keeps the position even if late layout
+      // (font metrics, text wrapping) changes the content height right after render.
+      requestAnimationFrame(() => {
+        if (contentEl.isConnected && contentEl.scrollTop !== scrollTop) contentEl.scrollTop = scrollTop;
+      });
+    }
     localizeDom(this.taskListEl);
+  }
+
+  private enableMyDayTaskDrag(row: HTMLElement, task: Task): void {
+    row.draggable = true;
+    row.addEventListener("dragstart", (ev) => {
+      ev.dataTransfer?.setData("text/plain", JSON.stringify({ type: "myday-task", id: task.id }));
+      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "move";
+      this.myDayDragTaskId = task.id;
+      this.myDayDragPointerY = ev.clientY;
+      this.startMyDayAutoScroll();
+      row.addClass("dragging");
+    });
+    row.addEventListener("dragend", () => {
+      row.removeClass("dragging");
+      this.myDayDragTaskId = null;
+      this.clearMyDayDragStyles();
+    });
+    row.addEventListener("dragover", (ev) => {
+      if (!this.myDayDragTaskId || this.myDayDragTaskId === task.id) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      const rect = row.getBoundingClientRect();
+      const before = ev.clientY < rect.top + rect.height / 2;
+      row.toggleClass("drag-over", before);
+      row.toggleClass("drag-over-after", !before);
+    });
+    row.addEventListener("dragleave", () => {
+      row.removeClass("drag-over");
+      row.removeClass("drag-over-after");
+    });
+    row.addEventListener("drop", (ev) => { runAsyncAction((async () => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const rect = row.getBoundingClientRect();
+      const before = ev.clientY < rect.top + rect.height / 2;
+      const draggedId = this.myDayDragTaskId;
+      row.removeClass("drag-over");
+      row.removeClass("drag-over-after");
+      if (!draggedId || draggedId === task.id) return;
+      await this.dropMyDayTask(draggedId, task, before);
+      this.clearMyDayDragStyles();
+    })(), "TodoView interaction"); });
+  }
+
+  private setupMyDayGroupDrop(groupEl: HTMLElement): void {
+    groupEl.addEventListener("dragover", (ev) => {
+      if (!this.myDayDragTaskId) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      groupEl.addClass("drag-over");
+    });
+    groupEl.addEventListener("dragleave", (ev) => {
+      if (ev.relatedTarget instanceof Node && groupEl.contains(ev.relatedTarget)) return;
+      groupEl.removeClass("drag-over");
+    });
+    groupEl.addEventListener("drop", (ev) => { runAsyncAction((async () => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const group = groupEl.dataset.myDayGroup as MyDayGroup | undefined;
+      groupEl.removeClass("drag-over");
+      const draggedId = this.myDayDragTaskId;
+      if (!group || !draggedId) return;
+      const members = this.myDayTasksInRenderOrder(group).filter((task) => task.id !== draggedId);
+      await this.applyMyDayDrop(draggedId, group, members.filter((task) => !task.isCompleted).length);
+      this.clearMyDayDragStyles();
+    })(), "TodoView interaction"); });
+  }
+
+  private dropMyDayOnNearestGroup(clientY: number): void {
+    const groups = Array.from(this.taskListEl.querySelectorAll<HTMLElement>(".todo-myday-group"));
+    const index = nearestRangeIndex(clientY, groups.map((group) => {
+      const rect = group.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom };
+    }));
+    const groupEl = index >= 0 ? groups[index] : null;
+    const group = groupEl?.dataset.myDayGroup as MyDayGroup | undefined;
+    const draggedId = this.myDayDragTaskId;
+    if (!group || !draggedId) return;
+    runAsyncAction((async () => {
+      const members = this.myDayTasksInRenderOrder(group).filter((task) => task.id !== draggedId);
+      await this.applyMyDayDrop(draggedId, group, members.filter((task) => !task.isCompleted).length);
+      this.clearMyDayDragStyles();
+    })(), "TodoView interaction");
+  }
+
+  private startMyDayAutoScroll(): void {
+    if (this.myDayAutoScrollFrame !== null) return;
+    const tick = () => {
+      this.myDayAutoScrollFrame = requestAnimationFrame(tick);
+      const pointerY = this.myDayDragPointerY;
+      const scroller = this.taskListEl.querySelector<HTMLElement>(".todo-myday-content");
+      if (pointerY === null || !scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      const delta = myDayDragScrollDelta(pointerY, rect.top, rect.bottom);
+      if (delta !== 0) scroller.scrollTop += delta;
+    };
+    this.myDayAutoScrollFrame = requestAnimationFrame(tick);
+  }
+
+  private stopMyDayAutoScroll(): void {
+    if (this.myDayAutoScrollFrame !== null) {
+      cancelAnimationFrame(this.myDayAutoScrollFrame);
+      this.myDayAutoScrollFrame = null;
+    }
+    this.myDayDragPointerY = null;
+  }
+
+  private async dropMyDayTask(draggedId: string, target: Task, before: boolean): Promise<void> {
+    const group = getMyDayTaskGroup(target);
+    const members = this.myDayTasksInRenderOrder(group).filter((task) => task.id !== draggedId);
+    const targetIndex = members.findIndex((task) => task.id === target.id);
+    if (targetIndex < 0) return;
+    await this.applyMyDayDrop(draggedId, group, before ? targetIndex : targetIndex + 1);
+  }
+
+  private myDayTasksInRenderOrder(group: MyDayGroup): Task[] {
+    const date = this.myDayViewDate || localTodayStr();
+    const viewTasks = this.plugin.taskService.getAll().filter((task) =>
+      (!task.planKind || this.isScheduledWeekPlan(task))
+      && this.getTaskMyDayDate(task) === date
+      && !task.isDeleted
+      && !task.isRecurrenceTemplate
+      && getMyDayTaskGroup(task) === group);
+    const ordered = orderMyDayTasks(sortTasks(viewTasks, this.plugin.settings.sortConfig));
+    return [...ordered.filter((task) => !task.isCompleted), ...ordered.filter((task) => task.isCompleted)];
+  }
+
+  private async applyMyDayDrop(draggedId: string, targetGroup: MyDayGroup, insertAt: number): Promise<void> {
+    const dragged = this.plugin.taskService.getAll().find((task) => task.id === draggedId);
+    if (!dragged) return;
+    const sourceGroup = getMyDayTaskGroup(dragged);
+    if (sourceGroup === targetGroup) {
+      const current = this.myDayTasksInRenderOrder(targetGroup);
+      const currentIndex = current.findIndex((task) => task.id === draggedId);
+      if (currentIndex === insertAt) return;
+      const next = applyMyDayOrder(current, draggedId, insertAt);
+      await this.plugin.taskService.updateMany(next.map((task, order) => ({ id: task.id, changes: { sortOrder: order } })));
+    } else {
+      const members = this.myDayTasksInRenderOrder(targetGroup).filter((task) => task.id !== draggedId);
+      const next = insertTaskAt(members, dragged, insertAt);
+      const window = myDayGroupWindow(targetGroup, this.myDayViewDate || localTodayStr());
+      await this.plugin.taskService.updateMany(next.map((task, order) => ({
+        id: task.id,
+        changes: task.id === draggedId
+          ? { sortOrder: order, myDayGroup: targetGroup, ...window }
+          : { sortOrder: order },
+      })));
+    }
+    await this.renderTasks("myday");
+  }
+
+  private clearMyDayDragStyles(): void {
+    this.stopMyDayAutoScroll();
+    this.taskListEl.querySelectorAll<HTMLElement>(".drag-over, .drag-over-after, .dragging").forEach((el) => {
+      el.removeClass("drag-over");
+      el.removeClass("drag-over-after");
+      el.removeClass("dragging");
+    });
   }
 
   refreshLanguageLabels(): void {
@@ -2053,6 +2262,7 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
       cls: `todo-task-item${task.isCompleted ? " completed" : ""}${task.isImportant ? " important-row" : ""}${task.status === "shelved" ? " todo-task-shelved" : ""}${task.status === "abandoned" ? " todo-task-abandoned" : ""}${this.plugin.settings.selectedTaskId === task.id ? " todo-task-selected" : ""}`,
     });
     row.dataset.taskId = task.id;
+    if (currentView === "myday") this.enableMyDayTaskDrag(row, task);
 
     const checkbox = row.createDiv({
       cls: `todo-checkbox${task.isCompleted ? " checked" : ""}`,
@@ -3296,26 +3506,10 @@ private async renderMyDayGroups(tasks: Task[]): Promise<void> {
             .setTitle(message("移动至 {name}", { name: t(label) }))
             .setChecked((task.myDayGroup || "allday") === key)
             .onClick(async () => {
-              // Update dates based on group
               const targetDate = this.myDayViewDate || this.getTaskMyDayDate(task) || localTodayStr();
-              const [targetYear, targetMonth, targetDay] = targetDate.split("-").map(Number);
-              const today = new Date(targetYear, targetMonth - 1, targetDay);
-              const groupTimes: Record<MyDayGroup, { startH: number; startM: number; endH: number; endM: number }> = {
-                allday: { startH: 7, startM: 0, endH: 23, endM: 30 },
-                morning: { startH: 7, startM: 0, endH: 11, endM: 59 },
-                noon: { startH: 12, startM: 0, endH: 13, endM: 59 },
-                afternoon: { startH: 14, startM: 0, endH: 17, endM: 59 },
-                evening: { startH: 18, startM: 0, endH: 23, endM: 30 },
-              };
-              const t = groupTimes[key];
-              const startDate = new Date(today);
-              startDate.setHours(t.startH, t.startM);
-              const dueDate = new Date(today);
-              dueDate.setHours(t.endH, t.endM);
               await this.plugin.taskService.update(task.id, {
                 myDayGroup: key,
-                startDate: startDate.toISOString(),
-                dueDate: dueDate.toISOString(),
+                ...myDayGroupWindow(key, targetDate),
               });
               await this.renderTasks(currentView);
             }),

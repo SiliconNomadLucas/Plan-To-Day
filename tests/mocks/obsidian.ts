@@ -46,9 +46,26 @@ export class TestElement {
   value = "";
   title = "";
   dataset: Record<string, string> = {};
-  style: { width?: string; height?: string; display?: string } = {};
+  style: Record<string, unknown> = {
+    setProperty(this: Record<string, unknown>, name: string, value: string): void { this[name] = value; },
+  };
   scrollTop = 0;
   scrollLeft = 0;
+  offsetWidth = 0;
+  offsetHeight = 0;
+  offsetLeft = 0;
+  offsetTop = 0;
+  clientWidth = 0;
+  clientHeight = 0;
+  scrollHeight = 0;
+  rect: { top: number; bottom: number; left: number; right: number; width: number; height: number } = {
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    width: 0,
+    height: 0,
+  };
   tabIndex = -1;
   parentElement: TestElement | null = null;
   private attributes = new Map<string, string>();
@@ -181,6 +198,10 @@ export class TestElement {
   }
 
   scrollIntoView(_options?: unknown): void {}
+
+  getBoundingClientRect(): typeof this.rect {
+    return { ...this.rect };
+  }
 
   focus(): void {}
 

@@ -25,6 +25,29 @@ function collectByClass(root: TestElement, name: string): TestElement[] {
   return found;
 }
 
+type CommitDrop = (
+  task: Task,
+  root: HTMLDivElement,
+  birthday: string,
+  sourceAge: number,
+  targetAge: number,
+  targetIndex: number,
+) => Promise<void>;
+
+/** 直接调用私有的落点提交，绕开需要真实布局的 pointer 拖拽流程。 */
+async function dropLifeGoal(
+  renderer: LifePlanRenderer,
+  task: Task,
+  root: TestElement,
+  birthday: string,
+  sourceAge: number,
+  targetAge: number,
+  targetIndex: number,
+): Promise<void> {
+  const commitDrop = Reflect.get(renderer, "commitDrop") as CommitDrop;
+  await commitDrop.call(renderer, task, root as unknown as HTMLDivElement, birthday, sourceAge, targetAge, targetIndex);
+}
+
 describe("plan renderers", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -34,7 +57,13 @@ describe("plan renderers", () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     });
-    vi.stubGlobal("window", { innerWidth: 1200, innerHeight: 800, setTimeout: vi.fn() });
+    vi.stubGlobal("window", {
+      innerWidth: 1200,
+      innerHeight: 800,
+      setTimeout: vi.fn(),
+      requestAnimationFrame: vi.fn(() => 0),
+      cancelAnimationFrame: vi.fn(),
+    });
   });
 
   afterEach(() => {
@@ -52,6 +81,7 @@ describe("plan renderers", () => {
       getTags: () => [],
       toggleCompletion,
       openTask,
+      updateTasks: vi.fn(async () => undefined),
     });
     const root = new TestElement();
 
@@ -68,6 +98,82 @@ describe("plan renderers", () => {
 
     await root.find((element) => element.getAttribute("data-task-id") === "undated")!.triggerAsync("click");
     expect(openTask).toHaveBeenCalledWith("undated");
+  });
+
+  it("orders life goals within the same age group by sortOrder", async () => {
+    const first = createTask({ id: "goal-first", planKind: "life", planPeriodKey: "26", sortOrder: 1, title: "First" });
+    const second = createTask({ id: "goal-second", planKind: "life", planPeriodKey: "26", sortOrder: 0, title: "Second" });
+    const renderer = new LifePlanRenderer({
+      getTasks: () => [first, second],
+      getTags: () => [],
+      toggleCompletion: vi.fn(async () => undefined),
+      openTask: vi.fn(async () => undefined),
+      updateTasks: vi.fn(async () => undefined),
+    });
+    const root = new TestElement();
+
+    await renderer.render(root as unknown as HTMLDivElement, "2000-01-01");
+
+    const node = root.find((element) => element.getAttribute("data-age-key") === "26")!;
+    const order = collectByClass(node, "todo-life-card").map((card) => card.getAttribute("data-task-id"));
+    expect(order).toEqual(["goal-second", "goal-first"]);
+  });
+
+  it("writes a due date when an unassigned life goal is dropped onto an age", async () => {
+    const undated = createTask({ id: "undated", planKind: "life", title: "Explore" });
+    const aged = createTask({ id: "aged", planKind: "life", planPeriodKey: "26", title: "Learn" });
+    const captured: Array<Array<{ id: string; changes: Partial<Task> }>> = [];
+    const updateTasks = vi.fn(async (list: Array<{ id: string; changes: Partial<Task> }>) => { captured.push(list); });
+    const renderer = new LifePlanRenderer({
+      getTasks: () => [aged, undated],
+      getTags: () => [],
+      toggleCompletion: vi.fn(async () => undefined),
+      openTask: vi.fn(async () => undefined),
+      updateTasks,
+    });
+    const root = new TestElement();
+    await renderer.render(root as unknown as HTMLDivElement, "2000-01-01");
+
+    // NO_AGE_GROUP = -1：从「未设定年龄」拖到 26 岁那一组。
+    await dropLifeGoal(renderer, undated, root, "2000-01-01", -1, 26, 0);
+
+    expect(captured.length).toBe(1);
+    expect(captured[0].find((item) => item.id === "undated")?.changes).toStrictEqual({
+      planPeriodKey: "26",
+      // 详情栏的「目标年龄」由截止日期折算，拖拽必须补出这个日期，否则会显示为空。
+      dueDate: "2026-01-01",
+      sortOrder: 0,
+    });
+  });
+
+  it("clears the due date when a life goal is dropped back onto the unassigned group", async () => {
+    const aged = createTask({
+      id: "aged",
+      planKind: "life",
+      planPeriodKey: "26",
+      dueDate: "2026-01-01",
+      title: "Learn",
+    });
+    const captured: Array<Array<{ id: string; changes: Partial<Task> }>> = [];
+    const updateTasks = vi.fn(async (list: Array<{ id: string; changes: Partial<Task> }>) => { captured.push(list); });
+    const renderer = new LifePlanRenderer({
+      getTasks: () => [aged],
+      getTags: () => [],
+      toggleCompletion: vi.fn(async () => undefined),
+      openTask: vi.fn(async () => undefined),
+      updateTasks,
+    });
+    const root = new TestElement();
+    await renderer.render(root as unknown as HTMLDivElement, "2000-01-01");
+
+    await dropLifeGoal(renderer, aged, root, "2000-01-01", 26, -1, 0);
+
+    expect(captured.length).toBe(1);
+    expect(captured[0].find((item) => item.id === "aged")?.changes).toStrictEqual({
+      planPeriodKey: undefined,
+      dueDate: null,
+      sortOrder: 0,
+    });
   });
 
   it("renders year goal cards, lazily expands KR rows, and cleans up keyboard navigation", async () => {
@@ -548,6 +654,76 @@ describe("plan renderers", () => {
     expect(krRows).toHaveLength(60);
     expect(collectByClass(card, "todo-goal-kr-more")).toHaveLength(0);
     expect(krRows.map((row) => byClass(row, "todo-goal-kr-title").textContent)).toContain("Quarter task 59");
+  });
+
+  it("reorders year goal cards by dragging one onto another", async () => {
+    const first = createTask({ id: "first-goal", title: "First", planKind: "year", planPeriodKey: "2026" });
+    const second = createTask({ id: "second-goal", title: "Second", planKind: "year", planPeriodKey: "2026" });
+    const tasks = [first, second];
+    const updateMany = vi.fn(async (updates: Array<{ id: string; changes: Partial<Task> }>) => {
+      for (const update of updates) Object.assign(tasks.find((task) => task.id === update.id)!, update.changes);
+    });
+    const service = {
+      getAll: () => tasks,
+      getChildrenOf: () => [],
+      getParentOf: () => undefined,
+      getByPlanKindAndPeriod: () => [],
+      update: vi.fn(async () => undefined),
+      updateMany,
+      create: vi.fn(async (fields: Partial<Task>) => createTask(fields)),
+    };
+    const plugin = {
+      taskService: service,
+      tagService: { getAll: () => [] },
+      settings: { activeViewNav: "plan", goalViewMode: "card" },
+      saveSettings: vi.fn(async () => undefined),
+    } as unknown as TodoPluginLike;
+    const root = new TestElement();
+    const renderer = new GoalDashboardRenderer(plugin, new PlanGroupRenderer(service, {
+      renderTaskRow: () => undefined,
+      isMobile: () => false,
+      promptPlanCreate: async () => undefined,
+      onTaskCreated: async () => undefined,
+    }), {
+      getTaskListEl: () => root as unknown as HTMLDivElement,
+      getQuickContainerEl: () => new TestElement() as unknown as HTMLDivElement,
+      getActivePlanKind: () => "year",
+      isMobile: () => false,
+      openTask: async () => undefined,
+      promptPlanCreate: async () => undefined,
+      getWeekPlanMoveOptions: () => [],
+      refreshLists: async () => undefined,
+      confirmQuarterGoal: async () => true,
+      confirmAnnualGoal: async () => true,
+    });
+
+    await renderer.renderGoalDashboard("year");
+
+    const cardOf = (id: string) => root.find((element) => element.getAttribute("data-goal-id") === id)!;
+    const event = (clientY: number) => ({
+      clientY,
+      dataTransfer: { setData: vi.fn(), getData: () => "second-goal", dropEffect: "", effectAllowed: "" },
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    });
+    cardOf("first-goal").rect = { top: 0, bottom: 40, left: 0, right: 100, width: 100, height: 40 };
+    cardOf("second-goal").rect = { top: 40, bottom: 80, left: 0, right: 100, width: 100, height: 40 };
+
+    // Drag the second card onto the upper half of the first one.
+    cardOf("second-goal").trigger("dragstart", event(60));
+    cardOf("first-goal").trigger("dragover", event(10));
+    expect(cardOf("first-goal").className.split(/\s+/)).toContain("drop-before");
+    await cardOf("first-goal").triggerAsync("drop", event(10));
+    for (let tick = 0; tick < 20; tick += 1) await Promise.resolve();
+
+    expect(updateMany).toHaveBeenCalledWith([
+      { id: "second-goal", changes: { sortOrder: 0 } },
+      { id: "first-goal", changes: { sortOrder: 1 } },
+    ]);
+    expect(collectByClass(root, "todo-goal-card").map((card) => card.getAttribute("data-goal-id")))
+      .toEqual(["second-goal", "first-goal"]);
+
+    renderer.dispose();
   });
 
 });

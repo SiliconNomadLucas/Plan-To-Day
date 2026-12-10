@@ -8,6 +8,7 @@ import { AgePickerModal, DatePickerModal, RecurrencePickerModal } from "../ui/Ta
 import { ParentPickerModal, TagPickerModal } from "../ui/TaskPickerModals";
 import { formatRecurrenceDisplay, pickRecurrenceFocusTask } from "../utils/recurrence";
 import { localTodayStr, ageFromDueDate } from "../utils/period";
+import { lifeGoalTargetAge } from "../utils/life-plan";
 import { formatTaskDate, isChinese, localizeDom, message, systemTagName, t } from "../i18n";
 import { runAsyncAction } from "../utils/async-action";
 
@@ -435,15 +436,15 @@ export class TaskDetailView {
   private createAgeRow(parent: HTMLElement, task: Task): void {
     const birthday = this.plugin.settings.birthday;
     const hasDue = !!task.dueDate;
+    // 目标年龄以截止日期为准；旧版本拖拽只写了 planPeriodKey 没补截止日期，用分组键兜底，
+    // 避免卡片挂在某个年龄上、详情栏却显示「设定目标年龄」。
+    const age = lifeGoalTargetAge(birthday, task.dueDate ?? null, task.planPeriodKey);
     let display = "\u8bbe\u5b9a\u76ee\u6807\u5e74\u9f84";
-    if (hasDue && birthday) {
-      const age = ageFromDueDate(birthday, task.dueDate!);
-      display = message("目标年龄：{age} 岁", { age });
-    }
+    if (age !== null) display = message("目标年龄：{age} 岁", { age });
     this.createPropertyRow(parent, task, {
       icon: "calendar",
       unsetText: "\u8bbe\u5b9a\u76ee\u6807\u5e74\u9f84",
-      isSet: hasDue,
+      isSet: hasDue || age !== null,
       displayText: display,
       onClick: () => {
         new AgePickerModal(this.app, birthday, task.dueDate, (isoDate) => {

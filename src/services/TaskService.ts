@@ -244,6 +244,25 @@ export class TaskService extends PersistentJsonService {
     return this.tasks.find((task) => task.id === id) ?? null;
   }
 
+  /** 一次提交多条任务改动（人生计划拖拽排序），只写盘一次。 */
+  async updateMany(updates: Array<{ id: string; changes: Partial<Task> }>): Promise<void> {
+    const snapshots = updates.map((entry) => ({ id: entry.id, changes: this.cloneTask(entry.changes) }));
+    await this.runExclusive(async () => {
+      this.ensureLoaded();
+      const now = new Date().toISOString();
+      let changed = 0;
+      for (const entry of snapshots) {
+        const index = this.tasks.findIndex((task) => task.id === entry.id);
+        if (index === -1) continue;
+        this.tasks[index] = { ...this.tasks[index], ...entry.changes, updatedAt: now };
+        changed += 1;
+      }
+      if (changed === 0) return;
+      await this.save();
+      logger.info(`Tasks updated: ${changed}`);
+    });
+  }
+
   /** 将重复任务当前实例的时间同步到未来未完成实例，保留每个实例自己的日期。 */
   async syncRecurrenceSchedule(taskId: string, startDate: string | null, dueDate: string | null): Promise<number> {
     return this.runExclusive(() => {
