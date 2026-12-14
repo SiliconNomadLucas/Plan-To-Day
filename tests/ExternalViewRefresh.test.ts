@@ -475,8 +475,8 @@ describe("external view refresh", () => {
 
     const result = await Reflect.get(plugin, "reloadSyncedData").call(plugin, SYNC_DATA_FILES);
 
-    expect(order).toEqual(["series", "tags", "groups", "lists", "tasks"]);
-    expect(result).toEqual({ status: "reloaded", retryFiles: ["lists.json"] });
+    expect(order).toEqual(["groups", "tags", "lists", "series", "tasks"]);
+    expect(result).toEqual({ status: "reloaded", retryFiles: ["lists"] });
   });
 
   it("isolates an associated-file parse error and still reloads later dependencies", async () => {
@@ -501,7 +501,7 @@ describe("external view refresh", () => {
 
     const result = await Reflect.get(plugin, "reloadSyncedData").call(plugin, SYNC_DATA_FILES);
 
-    expect(order).toEqual(["series", "tags", "groups", "lists", "tasks"]);
-    expect(result).toEqual({ status: "reloaded", retryFiles: ["tags.json"] });
+    expect(order).toEqual(["groups", "tags", "lists", "series", "tasks"]);
+    expect(result).toEqual({ status: "reloaded", retryFiles: ["tags"] });
   });
 });

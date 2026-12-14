@@ -148,7 +148,7 @@ La disposition s’adapte au bureau et au mobile. Sur mobile, les détails des t
 
 Tout est stocké localement dans le coffre. Les sauvegardes sont conservées pendant 30 jours au maximum et restent dans le même dossier que les données. Le plugin ne nécessite ni compte, ni clé d’API, ni connexion réseau ; les recommandations de Ma journée reposent sur des règles locales.
 
-Les migrations de base de données s’exécutent au chargement du plugin. Une base de données écrite par une version plus récente du plugin n’est ni rétrogradée ni écrasée ; le plugin signale l’incompatibilité au lieu de détruire des données.
+Les tâches, listes, étiquettes, groupes et séries récurrentes sont enregistrés sous forme de notes Markdown dans le dossier de données. Chaque tâche possède sa note : les propriétés YAML stockent la planification, l’état et les relations, tandis que le corps conserve les notes Markdown modifiables. Les autres types de données ont aussi une note par élément. La recherche d’Obsidian et les agents peuvent lire ces fichiers directement. Le plugin synchronise les changements externes et conserve la version sur disque en cas de conflit d’écriture. Les noms associent un titre abrégé à un ID stable ; renommer ou déplacer une note ne change pas son ID. Les propriétés inconnues et le corps sont conservés lors de la mise à jour des champs gérés. Les préférences restent dans le stockage standard d’Obsidian. Les anciens fichiers JSON restent intacts et ne sont ni lus ni convertis. Les instantanés des tâches sont conservés dans `backups/` pendant 30 jours au maximum.
 
 ## Compatibilité
 

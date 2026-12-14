@@ -148,7 +148,41 @@ The layout adapts to desktop and mobile. On mobile, task and goal details open i
 
 Everything is stored locally in the vault. Backups are kept for up to 30 days and stay in the same folder as the data. The plugin does not require an account, an API key or a network connection; the recommendations in My Day are local rules.
 
-Database migrations run when the plugin loads. A database written by a newer version of the plugin is neither downgraded nor overwritten; the plugin reports the mismatch instead of destroying data.
+Tasks, lists, tags, groups and recurrence series are stored as Markdown notes in the data folder. Each task is one `tasks/*.md` note; YAML properties hold scheduling, status and links, while the note body holds editable Markdown notes. The other entity types also use one note per record. Obsidian search and agents can read these files directly. External changes to managed notes are watched; when a local write conflicts with a disk edit, the plugin preserves the disk version.
+
+Task note example:
+
+```markdown
+---
+type: plan-to-day/task
+id: "task-7f3a2d1c"
+title: "Prepare quarterly review"
+isCompleted: false
+isImportant: true
+myDayGroup: afternoon
+startDate: "2026-12-15T13:00:00"
+dueDate: "2026-12-15T17:00:00"
+list: "[[lists/Inbox--default-list|Inbox]]"
+domainTags:
+  - "[[tags/Urgent-important--default-tag-0|Urgent and important]]"
+relatedPaths: []
+relatedFolders: []
+createdAt: "2026-12-01T09:00:00.000Z"
+updatedAt: "2026-12-14T08:30:00.000Z"
+completedAt: null
+status: active
+isDeleted: false
+deletedAt: null
+recurrenceSeries: null
+isRecurrenceTemplate: false
+isRecurrenceSource: false
+recurrenceEndDate: null
+---
+
+Summarize this quarter and list next quarter's priorities.
+```
+
+Filenames use a title slug and stable ID; changing a title or moving a note does not change its ID. Each managed note has `type` and `id` properties, and entity relationships are readable Obsidian links. Unknown properties and task bodies are preserved when the plugin updates managed fields. Legacy JSON files are left untouched and are not read or converted. Back up or handle existing JSON data before switching to this Markdown-only format. Plugin preferences remain in Obsidian's standard settings storage. Task snapshots are stored under `backups/` for up to 30 days.
 
 ## Compatibility
 

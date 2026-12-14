@@ -65,9 +65,12 @@ export default class ObsidianTodoPlugin extends Plugin {
 
     this.listService = new ListService(this.app.vault, this.dataFolder, this.settings.defaultListName);
     this.recurrenceSeriesService = new RecurrenceSeriesService(this.app.vault, this.dataFolder);
-    await this.recurrenceSeriesService.init();
+    this.groupService = new GroupService(this.app.vault, this.dataFolder);
+    await this.groupService.init();
     this.tagService = new TagService(this.app.vault, this.dataFolder);
     await this.tagService.init();
+    await this.listService.init();
+    await this.recurrenceSeriesService.init();
     this.taskService = new TaskService(
       this.app.vault,
       this.dataFolder,
@@ -89,14 +92,11 @@ export default class ObsidianTodoPlugin extends Plugin {
         .catch((error) => console.error("Failed to refresh recurring tasks:", error))
         .finally(() => { this.recurrenceRefreshInFlight = false; });
     }, 60 * 60 * 1000));
-    await this.listService.init();
-    this.groupService = new GroupService(this.app.vault, this.dataFolder);
-    await this.groupService.init();
     this.statsService = new StatsService(this.taskService, this.tagService, this.listService);
     this.dataSyncCoordinator = new DataSyncCoordinator(
       this.app.vault,
       this.dataFolder,
-      (files) => this.reloadSyncedData(files),
+      (files, paths) => this.reloadSyncedData(files, paths),
       () => this.refreshSyncedViews(),
       () => this.canRefreshSyncedViews(),
     );
@@ -204,34 +204,12 @@ export default class ObsidianTodoPlugin extends Plugin {
   }
 
   private async resetAllDataWhileSyncPaused(): Promise<void> {
-    const folder = this.dataFolder;
-    const dataFiles = ["database.json", "lists.json", "tags.json", "groups.json", "recurrence-series.json"];
-
-    // 1. 清空所有服务的文件缓存，防止后续 init() 读到缓存中的旧数据
-    this.taskService.clearCache();
-    this.listService.clearCache();
-    this.tagService.clearCache();
-    this.groupService.clearCache();
-    this.recurrenceSeriesService.clearCache();
-
-    // 2. 用 adapter.remove() 删除磁盘文件（绕过 Vault 的 TFile 元数据和事件系统）
-    for (const f of dataFiles) {
-      const path = folder + "/" + f;
-      try {
-        if (await this.app.vault.adapter.exists(path)) {
-          await this.app.vault.adapter.remove(path);
-        }
-      } catch (e) {
-        console.error("resetAllData: failed to remove", path, e);
-      }
-    }
-
-    // 3. 重新初始化所有服务（文件已删 → read 返回 null → 创建默认数据）
-    await this.recurrenceSeriesService.init();
-    await this.taskService.init();
-    await this.listService.init();
-    await this.tagService.init();
-    await this.groupService.init();
+    await this.taskService.resetRecords();
+    await this.recurrenceSeriesService.resetRecords();
+    await this.listService.resetRecords();
+    await this.groupService.resetRecords();
+    await this.tagService.resetRecords();
+    await this.initializeDataServices();
 
     // 4. 重置视图相关设置到默认值
     this.settings.activeViewNav = DEFAULT_SETTINGS.activeViewNav;
@@ -361,11 +339,11 @@ export default class ObsidianTodoPlugin extends Plugin {
 
   /** Same order as onload: recurrence series and tags are read by task initialization. */
   private async initializeDataServices(): Promise<void> {
-    await this.recurrenceSeriesService.init();
-    await this.tagService.init();
-    await this.taskService.init();
-    await this.listService.init();
     await this.groupService.init();
+    await this.tagService.init();
+    await this.listService.init();
+    await this.recurrenceSeriesService.init();
+    await this.taskService.init();
   }
 
   async refreshView(): Promise<void> {
@@ -397,13 +375,14 @@ export default class ObsidianTodoPlugin extends Plugin {
     );
   }
 
-  private async reloadSyncedData(files: readonly SyncDataFile[]): Promise<DataSyncReloadResult> {
+  private async reloadSyncedData(files: readonly SyncDataFile[], paths?: ReadonlyMap<SyncDataFile, Set<string>>): Promise<DataSyncReloadResult> {
+    const changedPaths = (kind: SyncDataFile) => paths?.has(kind) ? [...paths.get(kind)!] : undefined;
     const reloaders = [
-      ["recurrence-series.json", () => this.recurrenceSeriesService.reloadFromDisk()],
-      ["tags.json", () => this.tagService.reloadFromDisk()],
-      ["groups.json", () => this.groupService.reloadFromDisk()],
-      ["lists.json", () => this.listService.reloadFromDisk()],
-      ["database.json", () => this.taskService.reloadFromDisk()],
+      ["groups", () => this.groupService.reloadFromDisk(changedPaths("groups"))],
+      ["tags", () => this.tagService.reloadFromDisk(changedPaths("tags"))],
+      ["lists", () => this.listService.reloadFromDisk(changedPaths("lists"))],
+      ["recurrence-series", () => this.recurrenceSeriesService.reloadFromDisk(changedPaths("recurrence-series"))],
+      ["tasks", () => this.taskService.reloadFromDisk(changedPaths("tasks"))],
     ] as const satisfies readonly [SyncDataFile, () => Promise<{ status: string }>][];
     const requested = new Set(files);
     const retryFiles: SyncDataFile[] = [];

@@ -17,11 +17,12 @@ export class DataSyncCoordinator extends Component {
   private inFlight: Promise<void> | null = null;
   private refreshPending = false;
   private pendingFiles = new Set<SyncDataFile>();
+  private paths = new Map<SyncDataFile, Set<string>>();
 
   constructor(
     private readonly vault: Vault,
     folder: string,
-    private readonly reload: (files: readonly SyncDataFile[]) => Promise<DataSyncReloadResult>,
+    private readonly reload: (files: readonly SyncDataFile[], paths?: ReadonlyMap<SyncDataFile, Set<string>>) => Promise<DataSyncReloadResult>,
     private readonly onReloaded: () => void | boolean | Promise<void | boolean> = () => undefined,
     private readonly canReload: () => boolean = () => true,
   ) {
@@ -34,6 +35,7 @@ export class DataSyncCoordinator extends Component {
     const next = normalizePath(folder);
     if (next === this.dataFolder) return;
     this.dataFolder = next;
+    this.paths.clear();
     this.pendingFiles.clear();
     this.requestReload();
   }
@@ -59,13 +61,22 @@ export class DataSyncCoordinator extends Component {
     this.generation++;
     this.pending = false;
     this.refreshPending = false;
+    this.paths.clear();
     this.pendingFiles.clear();
     this.clearTimer();
   }
 
-  requestReload(files: readonly SyncDataFile[] = SYNC_DATA_FILES): void {
+  requestReload(files: readonly SyncDataFile[] = SYNC_DATA_FILES, changed?: string[]): void {
     if (!this.canRun()) return;
-    for (const file of files) this.pendingFiles.add(file);
+    for (const file of files) {
+      const prefix = `${this.pathFor(file)}/`;
+      const notes = changed?.filter(path => path.startsWith(prefix) && /\.md$/i.test(path));
+      if (!notes?.length || changed?.includes(this.pathFor(file))) this.paths.delete(file);
+      else if (!this.pendingFiles.has(file) || this.paths.has(file)) {
+        this.paths.set(file, new Set([...(this.paths.get(file) ?? []), ...notes]));
+      }
+      this.pendingFiles.add(file);
+    }
     this.pending = true;
     this.retryAttempt = 0;
     this.schedule(DEBOUNCE_MS);
@@ -73,6 +84,7 @@ export class DataSyncCoordinator extends Component {
 
   async pause(): Promise<void> {
     this.pauseDepth++;
+    this.paths.clear();
     this.pending = false;
     this.refreshPending = false;
     this.pendingFiles.clear();
@@ -92,14 +104,21 @@ export class DataSyncCoordinator extends Component {
     if (oldPath !== undefined) {
       for (const file of this.filesForPath(oldPath)) files.add(file);
     }
-    if (files.size > 0) this.requestReload([...files]);
+    if (files.size > 0) this.requestReload([...files], oldPath ? [path, oldPath] : [path]);
   }
 
   private filesForPath(path: string): SyncDataFile[] {
     const normalized = normalizePath(path);
-    const exact = SYNC_DATA_FILES.filter((filename) => normalized === this.pathFor(filename));
-    if (exact.length > 0) return exact;
-    // Parent folder events can cover multiple data files.
+    const matched = SYNC_DATA_FILES.filter((collection) => {
+      const collectionPath = this.pathFor(collection);
+      const remainder = normalized.startsWith(`${collectionPath}/`)
+        ? normalized.slice(collectionPath.length + 1)
+        : "";
+      return normalized === collectionPath
+        || (/\.md$/i.test(remainder) && !remainder.includes("/"));
+    });
+    if (matched.length > 0) return matched;
+    // Changes to the root or its parent may add or remove managed folders.
     if (normalized === this.dataFolder || this.dataFolder.startsWith(`${normalized}/`)) {
       return [...SYNC_DATA_FILES];
     }
@@ -142,7 +161,9 @@ export class DataSyncCoordinator extends Component {
         this.schedule(250);
         return;
       }
-      const result = await this.reload(files);
+      const batch = this.paths;
+      this.paths = new Map();
+      const result = batch.size ? await this.reload(files, batch) : await this.reload(files);
       if (!this.canRun() || generation !== this.generation) return;
       logger.debug("Data sync reload:", files, result.status);
       if (result.status === "reloaded") {

@@ -148,7 +148,42 @@ Plan to Day 让规划与执行留在同一个地方。你可以先写下不同�
 
 所有内容都保存在仓库本地。备份最多保留 30 天，并与数据存放在同一文件夹。插件不需要账号、API Key 或网络连接，「我的一天」中的推荐完全由本地规则产生。
 
-插件加载时会执行数据库迁移。由更新版本插件写入的数据库不会被降级或覆盖，插件会提示版本不匹配，而不是破坏数据。
+任务、列表、标签、分组和重复规则保存在数据文件夹的 Markdown 笔记中。每个任务对应一份 `tasks/*.md` 笔记，YAML 属性保存日期、状态和关联，正文保存可编辑的 Markdown 备注；列表、标签、分组和重复规则也分别存成独立笔记。Obsidian 编辑器、搜索和 Agent 都可以直接读取这些文件。插件会监听受管笔记的外部修改，并在外部内容与本地编辑冲突时保留磁盘内容。
+
+任务笔记示例：
+
+```markdown
+---
+type: plan-to-day/task
+id: "task-7f3a2d1c"
+title: "准备季度复盘"
+isCompleted: false
+isImportant: true
+myDayGroup: afternoon
+startDate: "2026-12-15T13:00:00"
+dueDate: "2026-12-15T17:00:00"
+list: "[[lists/收件箱--default-list|收件箱]]"
+domainTags:
+  - "[[tags/重要紧急--default-tag-0|重要紧急]]"
+relatedPaths:
+  - "Projects/季度复盘.md"
+relatedFolders: []
+createdAt: "2026-12-01T09:00:00.000Z"
+updatedAt: "2026-12-14T08:30:00.000Z"
+completedAt: null
+status: active
+isDeleted: false
+deletedAt: null
+recurrenceSeries: null
+isRecurrenceTemplate: false
+isRecurrenceSource: false
+recurrenceEndDate: null
+---
+
+整理本季度完成情况，并列出下季度的重点。
+```
+
+文件名由标题短名和稳定 ID 组成；改标题或移动文件不会改变实体 ID。其他 Plan to Day 文件统一使用 `type`、`id` 属性，实体关系以别名可读的内部链接保存。未知属性和任务正文会在插件更新已知字段时保留。旧版 JSON 文件不会被读取、转换或删除；已有 JSON 数据需在开始使用新版前自行备份处理。偏好设置仍使用 Obsidian 插件标准设置存储。任务快照保存在 `backups/`，最多保留 30 天。
 
 ## 兼容性
 

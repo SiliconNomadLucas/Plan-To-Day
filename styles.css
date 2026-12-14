@@ -567,6 +567,19 @@
   opacity: 1;
 }
 
+/*
+ * 详情栏整体是滚动容器（上一行的 overflow-y:auto），头部不钉住就会随内容一起被卷走，
+ * 关闭按钮滚到下面就点不到了。任务详情和年度/季度/月度/周目标详情共用这一套结构。
+ * 只在这个「整栏滚动」的场景下钉住：右侧边栏里的详情是内层列表滚动，头部本来就固定，
+ * 加底色反而会让边栏顶部多出一条颜色不对的横条。
+ */
+.todo-layout-detail-open .todo-detail .todo-detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--background-primary);
+}
+
 .todo-detail-empty {
   display: flex;
   flex-direction: column;

@@ -1,21 +1,11 @@
 import { Vault } from "obsidian";
 import { Task, PlanKind, createTask } from "../models/Task";
-import type { ServiceReloadResult } from "../models/ServiceReloadResult";
-import { PersistentJsonService } from "./PersistentJsonService";
+import { PersistentMarkdownService } from "./PersistentMarkdownService";
 import { logger } from "../utils/logger";
-import { isRecord } from "../utils/validation";
 import { localTodayStr } from "../utils/period";
 import type { RecurrenceSeriesService } from "./RecurrenceSeriesService";
 import { RecurrenceTaskManager } from "./RecurrenceTaskManager";
 import { TaskHierarchyManager } from "./TaskHierarchyManager";
-import {
-  CURRENT_TASK_SCHEMA_VERSION,
-  migrateTaskDatabase,
-  type VersionedTaskDatabase,
-} from "./TaskDatabaseMigrations";
-
-export type TaskDatabase = VersionedTaskDatabase;
-
 export interface TaskStats {
   total: number;
   active: number;
@@ -23,154 +13,90 @@ export interface TaskStats {
   deleted: number;
 }
 
-const DB_FILENAME = "database.json";
-
-export class TaskService extends PersistentJsonService {
-  private tasks: Task[] = [];
+export class TaskService extends PersistentMarkdownService<"tasks"> {
   private recurrenceManager: RecurrenceTaskManager;
   private hierarchyManager: TaskHierarchyManager;
-  private backupFailureNotified = false;
-  private notifyBackupFailure?: () => void;
-  private persistedTasks = "[]";
-  private saveFailed = false;
-
   constructor(
     vault: Vault,
     folder: string,
     recurrenceSeriesService?: RecurrenceSeriesService,
     notifyBackupFailure?: () => void,
-    private readonly isImportantTag: (tagId: string) => boolean = () => false,
+    isImportantTag: (tagId: string) => boolean = () => false,
   ) {
-    super(vault, folder);
-    this.notifyBackupFailure = notifyBackupFailure;
+    super(vault, folder, "tasks", notifyBackupFailure);
     this.recurrenceManager = new RecurrenceTaskManager(
-      () => this.tasks,
-      (tasks) => { this.tasks = tasks; },
+      () => this.items,
+      (tasks) => { this.items = tasks; },
       () => this.save(),
       recurrenceSeriesService,
     );
-    this.hierarchyManager = new TaskHierarchyManager(() => this.tasks, () => this.save(), isImportantTag);
+    this.hierarchyManager = new TaskHierarchyManager(() => this.items, () => this.save(), isImportantTag);
   }
 
-  async init(): Promise<void> {
-    return this.runExclusive(() => this.initialize());
-  }
-
-  private async initialize(): Promise<void> {
-    await this.initializeStore<unknown>(DB_FILENAME, async (db) => {
-      if (db !== null) {
-        const migration = migrateTaskDatabase(db, this.isImportantTag);
-        this.tasks = migration.tasks;
-        this.persistedTasks = this.taskFingerprint(this.tasks);
-        this.saveFailed = false;
-        await this.recurrenceManager.migrateLegacySources();
-        if (migration.changed) await this.save();
-        logger.info("Loaded", this.tasks.length, "tasks");
-      } else {
-        this.tasks = [];
-        this.persistedTasks = "[]";
-        this.saveFailed = false;
-        logger.info("No existing tasks, starting fresh");
-      }
-    });
-    if (this.tasks.length > 0) await this.recurrenceManager.ensureInstances();
-  }
-
-  hasUnsavedChanges(): boolean {
-    this.ensureLoaded();
-    return this.saveFailed || this.taskFingerprint(this.tasks) !== this.persistedTasks;
-  }
-
-  async retrySave(): Promise<void> {
-    return this.runExclusive(async () => {
-      this.ensureLoaded();
-      if (this.hasUnsavedChanges()) await this.save();
-    });
-  }
-
-  async reloadFromDisk(): Promise<ServiceReloadResult> {
-    return this.runExclusive(async () => {
-      this.ensureLoaded();
-      if (this.hasUnsavedChanges()) return { status: "deferred", reason: "unsaved-changes" };
-
-      const snapshot = await this.readStoreFromDisk(DB_FILENAME);
-      // Query methods expose task references, so a caller can edit one during the disk read.
-      if (this.hasUnsavedChanges()) return { status: "deferred", reason: "unsaved-changes" };
-      if (snapshot.status === "missing") {
-        return this.tasks.length === 0 ? { status: "unchanged" } : { status: "missing" };
-      }
-
-      const migration = migrateTaskDatabase(snapshot.data, this.isImportantTag);
-      const fingerprint = this.taskFingerprint(migration.tasks);
-      if (fingerprint === this.persistedTasks) return { status: "unchanged" };
-
-      this.tasks = migration.tasks;
-      this.persistedTasks = fingerprint;
-      this.storage.clearCache();
-      return { status: "reloaded" };
-    });
+  protected async afterLoad(): Promise<void> {
+    if (this.items.length) await this.recurrenceManager.ensureInstances();
   }
 
   // ===== 查询方法（默认排除已删除）=====
 
   getAll(): Task[] {
     this.ensureLoaded();
-    return this.tasks.filter(t => !t.isDeleted && !t.isRecurrenceTemplate);
+    return this.items.filter(t => !t.isDeleted && !t.isRecurrenceTemplate);
   }
 
   getAllIncludingDeleted(): Task[] {
     this.ensureLoaded();
-    return [...this.tasks];
+    return [...this.items];
   }
 
   getById(id: string): Task | undefined {
     this.ensureLoaded();
-    return this.tasks.find((t) => t.id === id);
+    return this.items.find((t) => t.id === id);
   }
 
   getByListId(listId: string): Task[] {
     this.ensureLoaded();
-    return this.tasks.filter((t) => t.listId === listId && !t.isDeleted && !t.isRecurrenceTemplate);
+    return this.items.filter((t) => t.listId === listId && !t.isDeleted && !t.isRecurrenceTemplate);
   }
 
   getMyDay(): Task[] {
     this.ensureLoaded();
     const today = localTodayStr();
-    return this.tasks.filter((t) => this.taskLocalDate(t) === today && !t.isDeleted && !t.isRecurrenceTemplate);
+    return this.items.filter((t) => this.taskLocalDate(t) === today && !t.isDeleted && !t.isRecurrenceTemplate);
   }
 
   getInbox(defaultListId: string): Task[] {
     this.ensureLoaded();
-    return this.tasks.filter((t) => t.listId === defaultListId && !t.isDeleted && !t.isRecurrenceTemplate);
+    return this.items.filter((t) => t.listId === defaultListId && !t.isDeleted && !t.isRecurrenceTemplate);
   }
 
   getByPlanKindAndPeriod(kind: PlanKind, periodKey: string): Task[] {
     this.ensureLoaded();
-    return this.tasks.filter((t) => t.planKind === kind && t.planPeriodKey === periodKey && !t.isDeleted && !t.isRecurrenceTemplate);
+    return this.items.filter((t) => t.planKind === kind && t.planPeriodKey === periodKey && !t.isDeleted && !t.isRecurrenceTemplate);
   }
 
   getChildrenOf(parentId: string): Task[] {
     this.ensureLoaded();
-    return this.tasks.filter((t) => t.parentId === parentId && !t.isDeleted && !t.isRecurrenceTemplate);
+    return this.items.filter((t) => t.parentId === parentId && !t.isDeleted && !t.isRecurrenceTemplate);
   }
 
   countChildren(parentId: string): number {
     this.ensureLoaded();
-    return this.tasks.filter((t) => t.parentId === parentId && !t.isDeleted && !t.isRecurrenceTemplate).length;
+    return this.items.filter((t) => t.parentId === parentId && !t.isDeleted && !t.isRecurrenceTemplate).length;
   }
 
   getParentOf(taskId: string): Task | undefined {
     this.ensureLoaded();
-    const task = this.tasks.find((t) => t.id === taskId);
+    const task = this.items.find((t) => t.id === taskId);
     if (!task || !task.parentId) return undefined;
-    return this.tasks.find((t) => t.id === task.parentId);
+    return this.items.find((t) => t.id === task.parentId);
   }
 
   // ===== 回收站相关 =====
 
   getDeleted(): Task[] {
     this.ensureLoaded();
-    return this.tasks.filter(t => t.isDeleted);
+    return this.items.filter(t => t.isDeleted);
   }
 
   // ===== CRUD 操作 =====
@@ -183,7 +109,7 @@ export class TaskService extends PersistentJsonService {
   private async createInternal(fields: Partial<Task>): Promise<Task> {
     this.ensureLoaded();
     const task = createTask(fields);
-    this.tasks.push(task);
+    this.items.push(task);
     await this.save();
     logger.info("Task created:", task.title);
     return task;
@@ -196,27 +122,28 @@ export class TaskService extends PersistentJsonService {
 
   private async updateInternal(id: string, changes: Partial<Task>): Promise<Task | null> {
     this.ensureLoaded();
-    const index = this.tasks.findIndex((t) => t.id === id);
+    const index = this.items.findIndex((t) => t.id === id);
     if (index === -1) {
       logger.warn("Task not found:", id);
       return null;
     }
-    this.tasks[index] = {
-      ...this.tasks[index],
+    this.items[index] = {
+      ...this.items[index],
       ...changes,
+      id,
       updatedAt: new Date().toISOString(),
     };
     await this.save();
     logger.info("Task updated:", id);
 
     // 联动更新：源任务日期变更时，重新生成未完成的重复实例
-    const updated = this.tasks[index];
+    const updated = this.items[index];
     if (updated.isRecurrenceSource && updated.recurrenceGroupId && (changes.startDate !== undefined || changes.dueDate !== undefined)) {
-      const oldInstances = this.tasks.filter(
+      const oldInstances = this.items.filter(
         t => t.recurrenceGroupId === updated.recurrenceGroupId && !t.isRecurrenceSource && !t.isCompleted && !t.isDeleted
       );
       const oldIds = new Set(oldInstances.map(inst => inst.id));
-      this.tasks = this.tasks.filter(t => !oldIds.has(t.id));
+      this.items = this.items.filter(t => !oldIds.has(t.id));
       await this.recurrenceManager.regenerateAfterSourceDateChange(updated);
     }
 
@@ -228,7 +155,7 @@ export class TaskService extends PersistentJsonService {
 
     // 联动更新：设置父任务时，继承父任务标签并级联到所有后代
     if (changes.parentId !== undefined) {
-      const parentTask = changes.parentId ? this.tasks.find(t => t.id === changes.parentId && !t.isDeleted) : null;
+      const parentTask = changes.parentId ? this.items.find(t => t.id === changes.parentId && !t.isDeleted) : null;
       if (parentTask) {
         this.hierarchyManager.inheritParentTags(updated, parentTask.id);
         await this.save();
@@ -241,7 +168,7 @@ export class TaskService extends PersistentJsonService {
       await this.hierarchyManager.uncompleteAncestors(updated.parentId);
     }
 
-    return this.tasks.find((task) => task.id === id) ?? null;
+    return this.items.find((task) => task.id === id) ?? null;
   }
 
   /** 一次提交多条任务改动（人生计划拖拽排序），只写盘一次。 */
@@ -252,9 +179,9 @@ export class TaskService extends PersistentJsonService {
       const now = new Date().toISOString();
       let changed = 0;
       for (const entry of snapshots) {
-        const index = this.tasks.findIndex((task) => task.id === entry.id);
+        const index = this.items.findIndex((task) => task.id === entry.id);
         if (index === -1) continue;
-        this.tasks[index] = { ...this.tasks[index], ...entry.changes, updatedAt: now };
+        this.items[index] = { ...this.items[index], ...entry.changes, id: entry.id, updatedAt: now };
         changed += 1;
       }
       if (changed === 0) return;
@@ -286,7 +213,7 @@ export class TaskService extends PersistentJsonService {
 
   private async completeInternal(id: string): Promise<Task | null> {
     this.ensureLoaded();
-    const task = this.tasks.find(t => t.id === id);
+    const task = this.items.find(t => t.id === id);
     if (!task) return null;
 
     const result = await this.updateInternal(id, {
@@ -316,7 +243,7 @@ export class TaskService extends PersistentJsonService {
 
   private async deleteInternal(id: string): Promise<boolean> {
     this.ensureLoaded();
-    const task = this.tasks.find((t) => t.id === id);
+    const task = this.items.find((t) => t.id === id);
     if (!task) {
       logger.warn("Task not found for delete:", id);
       return false;
@@ -326,7 +253,7 @@ export class TaskService extends PersistentJsonService {
     task.deletedAt = now;
     task.updatedAt = now;
     // 软删除子任务
-    const children = this.tasks.filter((t) => t.parentId === id && !t.isDeleted);
+    const children = this.items.filter((t) => t.parentId === id && !t.isDeleted);
     for (const child of children) {
       await this.deleteInternal(child.id);
     }
@@ -339,7 +266,7 @@ export class TaskService extends PersistentJsonService {
   async restore(id: string): Promise<boolean> {
     return this.runExclusive(async () => {
       this.ensureLoaded();
-      const task = this.tasks.find((t) => t.id === id);
+      const task = this.items.find((t) => t.id === id);
       if (!task || !task.isDeleted) {
         logger.warn("Task not found or not deleted:", id);
         return false;
@@ -357,9 +284,9 @@ export class TaskService extends PersistentJsonService {
   async emptyTrash(): Promise<number> {
     return this.runExclusive(async () => {
       this.ensureLoaded();
-      const deletedTasks = this.tasks.filter(t => t.isDeleted);
+      const deletedTasks = this.items.filter(t => t.isDeleted);
       const count = deletedTasks.length;
-      this.tasks = this.tasks.filter(t => !t.isDeleted);
+      this.items = this.items.filter(t => !t.isDeleted);
       if (count > 0) {
         await this.save();
         logger.info("Trash emptied:", count, "tasks removed");
@@ -371,12 +298,12 @@ export class TaskService extends PersistentJsonService {
   async hardDelete(id: string): Promise<boolean> {
     return this.runExclusive(async () => {
       this.ensureLoaded();
-      const index = this.tasks.findIndex((t) => t.id === id);
+      const index = this.items.findIndex((t) => t.id === id);
       if (index === -1) {
         logger.warn("Task not found for hard delete:", id);
         return false;
       }
-      const removed = this.tasks.splice(index, 1)[0];
+      const removed = this.items.splice(index, 1)[0];
       await this.save();
       logger.info("Task hard deleted:", removed.title);
       return true;
@@ -388,8 +315,8 @@ export class TaskService extends PersistentJsonService {
   async clearAll(): Promise<number> {
     return this.runExclusive(async () => {
       this.ensureLoaded();
-      const count = this.tasks.length;
-      this.tasks = [];
+      const count = this.items.length;
+      this.items = [];
       if (count > 0) {
         await this.save();
         logger.info("All tasks cleared:", count);
@@ -403,10 +330,10 @@ export class TaskService extends PersistentJsonService {
   getStats(): TaskStats {
     this.ensureLoaded();
     return {
-      total: this.tasks.length,
-      active: this.tasks.filter(t => !t.isDeleted && !t.isCompleted && !t.isRecurrenceTemplate).length,
-      completed: this.tasks.filter(t => !t.isDeleted && t.isCompleted && !t.isRecurrenceTemplate).length,
-      deleted: this.tasks.filter(t => t.isDeleted).length,
+      total: this.items.length,
+      active: this.items.filter(t => !t.isDeleted && !t.isCompleted && !t.isRecurrenceTemplate).length,
+      completed: this.items.filter(t => !t.isDeleted && t.isCompleted && !t.isRecurrenceTemplate).length,
+      deleted: this.items.filter(t => t.isDeleted).length,
     };
   }
 
@@ -483,51 +410,11 @@ export class TaskService extends PersistentJsonService {
   }
 
 
-  private async save(): Promise<void> {
-    const tasks = this.tasks.map((task) => this.cloneTask(task));
-    const fingerprint = this.taskFingerprint(tasks);
-    const db: TaskDatabase = {
-      schemaVersion: CURRENT_TASK_SCHEMA_VERSION,
-      tasks,
-    };
-    try {
-      const backupResult = await this.storage.backup(DB_FILENAME);
-      if (backupResult === "failed") {
-        if (!this.backupFailureNotified) {
-          this.notifyBackupFailure?.();
-          this.backupFailureNotified = true;
-        }
-      } else {
-        this.backupFailureNotified = false;
-      }
-      await this.persistStore(DB_FILENAME, db);
-      this.persistedTasks = fingerprint;
-      this.saveFailed = false;
-    } catch (error) {
-      this.saveFailed = true;
-      throw error;
-    }
-  }
-
   private cloneTask<T extends Partial<Task>>(task: T): T {
     const copy = { ...task };
     if (copy.tags) copy.tags = [...copy.tags];
     if (copy.relatedPaths) copy.relatedPaths = [...copy.relatedPaths];
     if (copy.relatedFolders) copy.relatedFolders = [...copy.relatedFolders];
     return copy;
-  }
-
-  private taskFingerprint(tasks: Task[]): string {
-    // JSON object key order and storage metadata do not change the task data.
-    return JSON.stringify(tasks, (_key: string, value: unknown) => {
-      if (!isRecord(value)) return value;
-      const sorted: Record<string, unknown> = {};
-      for (const key of Object.keys(value).sort()) sorted[key] = value[key];
-      return sorted;
-    });
-  }
-
-  private ensureLoaded(): void {
-    this.ensureInitialized("TaskService");
   }
 }

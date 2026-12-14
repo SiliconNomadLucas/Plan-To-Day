@@ -5,10 +5,10 @@ import { SYNC_DATA_FILES, type SyncDataFile } from "../src/models/SyncDataFile";
 import { createTask } from "../src/models/Task";
 import { DataSyncCoordinator } from "../src/services/DataSyncCoordinator";
 import { TaskService } from "../src/services/TaskService";
-import { CURRENT_TASK_SCHEMA_VERSION } from "../src/services/TaskDatabaseMigrations";
 import { logger } from "../src/utils/logger";
+import { taskMarkdown, taskPath, updateMarkdownProperties } from "./helpers/markdown";
 
-const DATABASE = "todo/database.json";
+const DATABASE = "todo/tasks/task--task-1.md";
 type ChangeListener = (file: { path: string }, oldPath?: string) => void;
 
 function deferred<T>() {
@@ -20,7 +20,9 @@ function deferred<T>() {
 class FakeAdapter {
   files = new Map<string, string>();
 
-  async exists(path: string): Promise<boolean> { return this.files.has(path); }
+  async exists(path: string): Promise<boolean> {
+    return this.files.has(path) || [...this.files.keys()].some((file) => file.startsWith(`${path}/`));
+  }
   async read(path: string): Promise<string> {
     const raw = this.files.get(path);
     if (raw === undefined) throw new Error(`Missing file: ${path}`);
@@ -58,9 +60,16 @@ class FakeVault {
     await this.adapter.write(path, raw);
     this.emit("create", path);
   }
+  async process(file: TFile, change: (raw: string) => string) { await this.modify(file, change(await this.read(file))); }
   async modify(file: { path: string }, raw: string): Promise<void> {
     await this.adapter.write(file.path, raw);
     this.emit("modify", file.path);
+  }
+  async rename(file: { path: string }, newPath: string): Promise<void> {
+    const raw = await this.adapter.read(file.path);
+    await this.adapter.remove(file.path);
+    await this.adapter.write(newPath, raw);
+    this.emit("rename", newPath);
   }
 }
 
@@ -128,8 +137,8 @@ describe("DataSyncCoordinator", () => {
   });
 
   it.each([
-    [DATABASE, "todo/database.tmp"],
-    ["todo/database.tmp", DATABASE],
+    [DATABASE, "todo/tasks/task.tmp"],
+    ["todo/tasks/task.tmp", DATABASE],
     ["archive", "todo"],
     ["todo", "archive"],
   ])("handles renames involving either the new or old database/folder path: %s <- %s", async (path, oldPath) => {
@@ -146,22 +155,22 @@ describe("DataSyncCoordinator", () => {
     expect(reload).toHaveBeenCalledWith(SYNC_DATA_FILES);
 
     reload.mockClear();
-    vault.emit("modify", "todo/database.json");
+    vault.emit("modify", "todo/tasks/task--task-1.md");
     await vi.advanceTimersByTimeAsync(500);
     expect(reload).not.toHaveBeenCalled();
 
-    vault.emit("modify", "05-系统/01-plan to day/database.json");
+    vault.emit("modify", "05-系统/01-plan to day/tasks/task--task-1.md");
     await vi.advanceTimersByTimeAsync(500);
-    expect(reload).toHaveBeenCalledWith(["database.json"]);
+    expect(reload).toHaveBeenCalledWith(["tasks"], expect.any(Map));
   });
 
   it("ignores backup, conflict, unrelated and other service files", async () => {
     await startWatching();
     for (const path of [
-      "todo/backups/2026-11-24_database.json", "todo/database (conflict).json", "todo/database.json.tmp",
-      "other/database.json", "todo-other/database.json", "note.md",
+      "todo/backups/2026-11-24/tasks/task--task-1.md", "todo/tasks/task.md.tmp", "todo/tasks/nested/task--task-1.md",
+      "other/tasks/task--task-1.md", "todo-other/tasks/task--task-1.md", "note.md",
     ]) vault.emit("modify", path);
-    vault.emit("rename", "todo/database-copy.json", "other/database.json");
+    vault.emit("rename", "archive/tasks/copy.json", "other/tasks/task.json");
     await vi.advanceTimersByTimeAsync(5000);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -180,14 +189,14 @@ describe("DataSyncCoordinator", () => {
     expect(reload).toHaveBeenNthCalledWith(1, SYNC_DATA_FILES);
 
     reload.mockClear();
-    vault.emit("rename", "archive/lists.json", "todo/lists.json");
+    vault.emit("rename", "archive/lists/list--list-1.md", "todo/lists/list--list-1.md");
     await vi.advanceTimersByTimeAsync(500);
-    expect(reload).toHaveBeenCalledWith(["lists.json"]);
+    expect(reload).toHaveBeenCalledWith(["lists"], expect.any(Map));
   });
 
   it("retries only the associated file that was not ready in a synchronized batch", async () => {
     await startWatching();
-    reload.mockResolvedValueOnce({ status: "reloaded", retryFiles: ["lists.json"] })
+    reload.mockResolvedValueOnce({ status: "reloaded", retryFiles: ["lists"] })
       .mockResolvedValueOnce({ status: "unchanged" });
     for (const filename of SYNC_DATA_FILES) vault.emit("modify", `todo/${filename}`);
 
@@ -196,7 +205,7 @@ describe("DataSyncCoordinator", () => {
     expect(onReloaded).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(500);
     expect(reload).toHaveBeenCalledTimes(2);
-    expect(reload).toHaveBeenNthCalledWith(2, ["lists.json"]);
+    expect(reload).toHaveBeenNthCalledWith(2, ["lists"]);
     expect(onReloaded).toHaveBeenCalledOnce();
   });
 
@@ -206,7 +215,7 @@ describe("DataSyncCoordinator", () => {
     vault.emit("modify", DATABASE);
     await vi.advanceTimersByTimeAsync(500);
     expect(reload).not.toHaveBeenCalled();
-    vault.emit("modify", "plans/tasks/database.json");
+    vault.emit("modify", "plans/tasks/tasks/task--task-1.md");
     await vi.advanceTimersByTimeAsync(500);
     vault.emit("delete", "plans");
     await vi.advanceTimersByTimeAsync(500);
@@ -240,8 +249,8 @@ describe("DataSyncCoordinator", () => {
   });
 
   it.each<DataSyncReloadResult>([
-    { status: "missing", retryFiles: ["database.json"] },
-    { status: "deferred", reason: "unsaved-changes", retryFiles: ["database.json"] },
+    { status: "missing", retryFiles: ["tasks"] },
+    { status: "deferred", reason: "unsaved-changes", retryFiles: ["tasks"] },
   ])("bounds retries for $status and allows a new event to restart checking", async (result) => {
     await startWatching();
     reload.mockResolvedValue(result);
@@ -407,16 +416,17 @@ describe("DataSyncCoordinator", () => {
     await startWatching();
 
     const remote = createTask({ title: "Remote addition" });
-    const raw = JSON.stringify({ data: {
-      schemaVersion: CURRENT_TASK_SCHEMA_VERSION,
-      tasks: [{ ...local, title: "Synced title" }, remote],
-    } });
-    vault.adapter.files.set(DATABASE, raw);
-    vault.emit("modify");
+    const localPath = taskPath(local);
+    const localRaw = vault.adapter.files.get(localPath)!;
+    const raw = updateMarkdownProperties(localRaw, { title: "Synced title" });
+    const remotePath = taskPath(remote);
+    vault.adapter.files.set(localPath, raw);
+    vault.adapter.files.set(remotePath, taskMarkdown(remote));
+    vault.emit("modify", localPath);
     await vi.advanceTimersByTimeAsync(500);
     expect(service.getById(local.id)?.title).toBe("Synced title");
     expect(service.getById(remote.id)?.title).toBe("Remote addition");
-    expect(vault.adapter.files.get(DATABASE)).toBe(raw);
+    expect(vault.adapter.files.get(localPath)).toBe(raw);
     expect(onReloaded).toHaveBeenCalledOnce();
 
     await service.update(local.id, { note: "Local edit after sync" });
@@ -491,22 +501,23 @@ describe("DataSyncCoordinator", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("keeps actual tasks while sync briefly writes invalid JSON and recovers on retry", async () => {
+  it("keeps actual tasks while sync briefly writes invalid Markdown and recovers on the next event", async () => {
     const service = new TaskService(vault as never, "todo");
     await service.init();
     const task = await service.create({ title: "Keep local data" });
     coordinator = new DataSyncCoordinator(vault as never, "todo", () => service.reloadFromDisk(), onReloaded);
     await startWatching();
 
-    vault.adapter.files.set(DATABASE, "{ incomplete JSON");
-    vault.emit("modify");
+    const path = taskPath(task);
+    vault.adapter.files.set(path, "{ incomplete Markdown");
+    vault.emit("modify", path);
     await vi.advanceTimersByTimeAsync(500);
     expect(service.getById(task.id)?.title).toBe("Keep local data");
     expect(onReloaded).not.toHaveBeenCalled();
 
-    vault.adapter.files.set(DATABASE, JSON.stringify({ data: {
-      schemaVersion: CURRENT_TASK_SCHEMA_VERSION, tasks: [{ ...task, title: "Recovered sync" }],
-    } }));
+    const original = taskMarkdown(task);
+    vault.adapter.files.set(path, updateMarkdownProperties(original, { title: "Recovered sync" }));
+    vault.emit("modify", path);
     await vi.advanceTimersByTimeAsync(500);
     expect(service.getById(task.id)?.title).toBe("Recovered sync");
     expect(onReloaded).toHaveBeenCalledOnce();

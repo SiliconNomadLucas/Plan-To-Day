@@ -148,7 +148,7 @@ La interfaz se adapta al escritorio y al móvil. En el móvil, los detalles de l
 
 Todo se guarda de forma local en la bóveda. Las copias de seguridad se conservan hasta 30 días y permanecen en la misma carpeta que los datos. El plugin no requiere cuenta, clave de API ni conexión de red; las recomendaciones de Mi día son reglas locales.
 
-Las migraciones de la base de datos se ejecutan al cargar el plugin. Una base de datos escrita por una versión más reciente del plugin no se degrada ni se sobrescribe; el plugin informa de la discrepancia en lugar de destruir los datos.
+Las tareas, listas, etiquetas, grupos y series recurrentes se guardan como notas Markdown en la carpeta de datos. Cada tarea tiene su propia nota: las propiedades YAML guardan la programación, el estado y las relaciones; el cuerpo conserva notas Markdown editables. Los demás tipos también tienen una nota por registro. La búsqueda de Obsidian y los agentes pueden leer estos archivos directamente. El plugin sincroniza los cambios externos y conserva la versión del disco si hay un conflicto de escritura. Los nombres combinan un título breve y un ID estable; cambiar el título o mover una nota no cambia su ID. Al actualizar campos administrados, el plugin conserva las propiedades desconocidas y el cuerpo. Las preferencias siguen en el almacenamiento estándar de Obsidian. Los antiguos archivos JSON se dejan intactos y no se leen ni convierten. Las copias de seguridad de tareas se guardan en `backups/` durante un máximo de 30 días.
 
 ## Compatibilidad
 

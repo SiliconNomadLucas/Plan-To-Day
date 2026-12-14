@@ -99,44 +99,6 @@ export class RecurrenceTaskManager {
     return count;
   }
 
-  async migrateLegacySources(): Promise<void> {
-    const tasks = this.getTasks();
-    const today = localTodayStr();
-    let changed = false;
-    for (const source of tasks.filter((task) => task.isRecurrenceSource && !task.isRecurrenceTemplate && task.recurrence && task.recurrenceGroupId)) {
-      source.isRecurrenceTemplate = true;
-      changed = true;
-      if (this.seriesService) {
-        await this.seriesService.upsert(createRecurrenceSeries({
-          id: source.recurrenceGroupId!,
-          rule: source.recurrence!,
-          startDate: this.taskLocalDate(source) || today,
-          endDate: source.recurrenceEndDate,
-          title: source.title,
-          note: source.note,
-          listId: source.listId,
-          tags: [...source.tags],
-          isImportant: source.isImportant,
-        }));
-      }
-      const hasInstance = tasks.some((task) => task.recurrenceGroupId === source.recurrenceGroupId && !task.isRecurrenceTemplate && !task.isDeleted && this.taskLocalDate(task) !== null);
-      if (!hasInstance) {
-        const date = this.taskLocalDate(source) || today;
-        tasks.push(createTask({
-          ...source,
-          id: crypto.randomUUID(),
-          isRecurrenceTemplate: false,
-          isRecurrenceSource: false,
-          isCompleted: false,
-          completedAt: null,
-          startDate: source.startDate || date + "T07:00:00",
-          dueDate: source.dueDate || date + "T23:30:00",
-        }));
-      }
-    }
-    if (changed) await this.save();
-  }
-
   async ensureInstances(): Promise<number> {
     let created = 0;
     const groups = new Set(this.getTasks()

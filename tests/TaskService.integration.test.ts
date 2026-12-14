@@ -1,66 +1,14 @@
+import { FakeVault } from "./helpers/vault";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTask } from "../src/models/Task";
 import { TaskService } from "../src/services/TaskService";
-import { CURRENT_TASK_SCHEMA_VERSION } from "../src/services/TaskDatabaseMigrations";
+import { NOTE_VERSION } from "../src/services/MarkdownCodec";
+import { markdownProperties, taskMarkdown, taskPath } from "./helpers/markdown";
 
-class FakeAdapter {
-  files = new Map<string, string>();
-  failNextWrite = false;
-
-  async exists(path: string): Promise<boolean> {
-    return this.files.has(path);
-  }
-
-  async read(path: string): Promise<string> {
-    return this.files.get(path) ?? "";
-  }
-
-  async write(path: string, content: string): Promise<void> {
-    if (this.failNextWrite) {
-      this.failNextWrite = false;
-      throw new Error("simulated write failure");
-    }
-    this.files.set(path, content);
-  }
-
-  async remove(path: string): Promise<void> {
-    this.files.delete(path);
-  }
-
-  async list(path: string): Promise<{ files: string[]; folders: string[] }> {
-    const prefix = `${path}/`;
-    return {
-      files: [...this.files.keys()]
-        .filter((file) => file.startsWith(prefix))
-        .map((file) => file.slice(prefix.length)),
-      folders: [],
-    };
-  }
-}
-
-class FakeVault {
-  adapter = new FakeAdapter();
-  folders = new Set<string>();
-
-  async createFolder(path: string): Promise<void> {
-    this.folders.add(path);
-  }
-
-  getAbstractFileByPath(path: string): { path: string } | null {
-    return this.adapter.files.has(path) ? { path } : null;
-  }
-
-  async read(file: { path: string }): Promise<string> {
-    return this.adapter.read(file.path);
-  }
-
-  async create(path: string, content: string): Promise<void> {
-    await this.adapter.write(path, content);
-  }
-
-  async modify(file: { path: string }, content: string): Promise<void> {
-    await this.adapter.write(file.path, content);
-  }
+function findTaskPath(vault: FakeVault, id: string): string {
+  const path = [...vault.adapter.files.keys()].find((entry) => entry.startsWith("todo/tasks/") && entry.endsWith(`--${id}.md`));
+  if (!path) throw new Error(`Missing task markdown for ${id}`);
+  return path;
 }
 
 describe("TaskService integration", () => {
@@ -82,8 +30,8 @@ describe("TaskService integration", () => {
     await service.update(task.id, { title: "Write more tests" });
     expect(service.getById(task.id)?.title).toBe("Write more tests");
 
-    const stored = JSON.parse(vault.adapter.files.get("todo/database.json")!);
-    expect(stored.data.tasks[0].title).toBe("Write more tests");
+    const stored = markdownProperties(vault.adapter.files.get(findTaskPath(vault, task.id))!);
+    expect(stored.title).toBe("Write more tests");
   });
 
   it("continues saving and notifies once when the daily backup fails", async () => {
@@ -94,7 +42,7 @@ describe("TaskService integration", () => {
 
     expect(service.getById(task.id)?.title).toBe("Saved despite backup failure");
     expect(backupWarnings).toBe(1);
-    expect(JSON.parse(vault.adapter.files.get("todo/database.json")!).data.tasks[0].title)
+    expect(markdownProperties(vault.adapter.files.get(findTaskPath(vault, task.id))!).title)
       .toBe("Saved despite backup failure");
   });
 
@@ -126,35 +74,27 @@ describe("TaskService integration", () => {
     await service.update(child.id, { parentId: parent.id });
 
     expect(service.getById(child.id)).toMatchObject({ tags: ["urgent"], isImportant: true });
-    const persisted = JSON.parse(vault.adapter.files.get("todo/database.json")!);
-    expect(persisted.data.tasks.find((task: { id: string }) => task.id === child.id).isImportant).toBe(true);
+    expect(markdownProperties(vault.adapter.files.get(taskPath(child))!).isImportant).toBe(true);
 
     await service.update(parent.id, { tags: ["ordinary"], isImportant: false });
     expect(service.getById(child.id)).toMatchObject({ tags: ["ordinary"], isImportant: false });
   });
 
-  it("repairs inherited importance on load without changing unrelated child flags", async () => {
+  it("does not import old JSON files into the new markdown store", async () => {
     const parent = createTask({ id: "parent", tags: ["urgent"], isImportant: false });
     const inherited = createTask({ id: "inherited", parentId: parent.id, tags: ["urgent"] });
     const custom = createTask({ id: "custom", parentId: parent.id, tags: ["other"] });
-    vault.adapter.files.set("todo/database.json", JSON.stringify({
+    const original = JSON.stringify({
       meta: { dataVersion: 1, lastModified: "2026-11-16T00:00:00.000Z" },
       data: { schemaVersion: 4, tasks: [parent, inherited, custom] },
-    }));
+    });
+    vault.adapter.files.set("todo/database.json", original);
 
     const reloaded = new TaskService(vault as never, "todo", undefined, undefined, (tagId) => tagId === "urgent");
     await reloaded.init();
 
-    expect(reloaded.getById(inherited.id)?.isImportant).toBe(true);
-    expect(reloaded.getById(custom.id)?.isImportant).toBe(false);
-    const stored = JSON.parse(vault.adapter.files.get("todo/database.json")!);
-    expect(stored.data.schemaVersion).toBe(CURRENT_TASK_SCHEMA_VERSION);
-    expect(stored.data.tasks.find((task: { id: string }) => task.id === inherited.id).isImportant).toBe(true);
-
-    await reloaded.update(inherited.id, { isImportant: false });
-    const loadedAgain = new TaskService(vault as never, "todo");
-    await loadedAgain.init();
-    expect(loadedAgain.getById(inherited.id)?.isImportant).toBe(false);
+    expect(reloaded.getAll()).toEqual([]);
+    expect(vault.adapter.files.get("todo/database.json")).toBe(original);
   });
 
   it("soft deletes descendants and restores the parent", async () => {
@@ -171,51 +111,24 @@ describe("TaskService integration", () => {
     expect(service.getById(child.id)?.isDeleted).toBe(true);
   });
 
-  it("migrates and persists an unversioned database during initialization", async () => {
-    const legacyTask = {
-      ...createTask({
-        id: "legacy-day",
-        startDate: null,
-        dueDate: null,
-      }),
-      myDayDate: "2024-04-05",
-      isMyDay: true,
-    };
-    vault.adapter.files.set("todo/database.json", JSON.stringify({
-      meta: { dataVersion: 1, lastModified: "2024-04-05T00:00:00.000Z" },
-      data: { tasks: [legacyTask] },
-    }));
-    const migratedService = new TaskService(vault as never, "todo");
-
-    await migratedService.init();
-
-    const task = migratedService.getById("legacy-day")!;
-    const persisted = JSON.parse(vault.adapter.files.get("todo/database.json")!);
-    expect(task.startDate).toBe("2024-04-05T07:00:00");
-    expect(task.dueDate).toBe("2024-04-05T23:30:00");
-    expect(persisted.data.schemaVersion).toBe(CURRENT_TASK_SCHEMA_VERSION);
-    expect(persisted.data.tasks[0]).not.toHaveProperty("myDayDate");
-    expect(persisted.data.tasks[0]).not.toHaveProperty("isMyDay");
-  });
-
-  it("refuses a future schema without rewriting the stored database", async () => {
-    const original = JSON.stringify({
-      meta: { dataVersion: 1, lastModified: "2026-11-09T00:00:00.000Z" },
-      data: { schemaVersion: CURRENT_TASK_SCHEMA_VERSION + 1, tasks: [] },
-    });
-    vault.adapter.files.set("todo/database.json", original);
+  it("leaves a task note with a newer schema version untouched", async () => {
+    const futureTask = createTask({ id: "future-task", title: "Future schema" });
+    const original = taskMarkdown(futureTask, { schemaVersion: NOTE_VERSION + 1 });
+    vault.adapter.files.set(taskPath(futureTask), original);
     const newerService = new TaskService(vault as never, "todo");
 
-    await expect(newerService.init()).rejects.toThrow(/newer than supported/);
-    expect(vault.adapter.files.get("todo/database.json")).toBe(original);
+    await newerService.init();
+    expect(newerService.getAll()).toEqual([]);
+    expect(vault.adapter.files.get(taskPath(futureTask))).toBe(original);
   });
 
-  it("does not replace malformed database JSON with an empty task database", async () => {
+  it("ignores legacy data files without replacing them", async () => {
     const original = "{ invalid json";
     vault.adapter.files.set("todo/database.json", original);
     const corruptService = new TaskService(vault as never, "todo");
 
-    await expect(corruptService.init()).rejects.toThrow();
+    await corruptService.init();
+    expect(corruptService.getAll()).toEqual([]);
     expect(vault.adapter.files.get("todo/database.json")).toBe(original);
   });
 });

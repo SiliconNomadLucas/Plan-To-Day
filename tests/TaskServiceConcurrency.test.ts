@@ -1,112 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createTask, type Task } from "../src/models/Task";
 import { RecurrenceSeriesService } from "../src/services/RecurrenceSeriesService";
+import { FakeVault } from "./helpers/vault";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createTask } from "../src/models/Task";
 import { TaskService } from "../src/services/TaskService";
-import { CURRENT_TASK_SCHEMA_VERSION } from "../src/services/TaskDatabaseMigrations";
+import { markdownProperties, taskMarkdown, taskPath, updateMarkdownProperties } from "./helpers/markdown";
 
-const DATABASE = "todo/database.json";
-
-function gate() {
-  let release!: () => void;
-  const promise = new Promise<void>((resolve) => { release = resolve; });
-  return { promise, release: () => release() };
-}
-
-function database(tasks: Task[], schemaVersion = CURRENT_TASK_SCHEMA_VERSION): string {
-  return JSON.stringify({
-    meta: { dataVersion: 1, lastModified: "2026-11-24T00:00:00.000Z" },
-    data: { schemaVersion, tasks },
-  });
-}
-
-class FakeAdapter {
-  files = new Map<string, string>();
-  failNextDatabaseWrite = false;
-  beforeRead?: (path: string) => Promise<void>;
-  beforeWrite?: (path: string, content: string) => Promise<void>;
-
-  async exists(path: string): Promise<boolean> {
-    return this.files.has(path);
-  }
-
-  async read(path: string): Promise<string> {
-    const content = this.files.get(path);
-    if (content === undefined) throw new Error(`Missing file: ${path}`);
-    await this.beforeRead?.(path);
-    return content;
-  }
-
-  async write(path: string, content: string): Promise<void> {
-    await this.beforeWrite?.(path, content);
-    if (path === DATABASE && this.failNextDatabaseWrite) {
-      this.failNextDatabaseWrite = false;
-      throw new Error("simulated database write failure");
-    }
-    this.files.set(path, content);
-  }
-
-  async remove(path: string): Promise<void> {
-    this.files.delete(path);
-  }
-
-  async list(path: string): Promise<{ files: string[]; folders: string[] }> {
-    return { files: [...this.files.keys()].filter((file) => file.startsWith(`${path}/`)), folders: [] };
-  }
-
-  pauseRead() {
-    const started = gate();
-    const proceed = gate();
-    this.beforeRead = async (path) => {
-      if (path !== DATABASE) return;
-      this.beforeRead = undefined;
-      started.release();
-      await proceed.promise;
-    };
-    return { started: started.promise, release: proceed.release };
-  }
-
-  pauseWrite(target = DATABASE) {
-    const started = gate();
-    const proceed = gate();
-    this.beforeWrite = async (path) => {
-      if (path !== target) return;
-      this.beforeWrite = undefined;
-      started.release();
-      await proceed.promise;
-    };
-    return { started: started.promise, release: proceed.release };
-  }
-}
-
-class FakeVault {
-  adapter = new FakeAdapter();
-  folders = new Set<string>();
-
-  async createFolder(path: string): Promise<void> {
-    this.folders.add(path);
-  }
-
-  getAbstractFileByPath(path: string): { path: string } | null {
-    return this.adapter.files.has(path) ? { path } : null;
-  }
-
-  async read(file: { path: string }): Promise<string> {
-    return this.adapter.read(file.path);
-  }
-
-  async create(path: string, content: string): Promise<void> {
-    await this.adapter.write(path, content);
-  }
-
-  async modify(file: { path: string }, content: string): Promise<void> {
-    await this.adapter.write(file.path, content);
-  }
-}
-
-describe("TaskService concurrency and reload", () => {
+describe("TaskService Markdown concurrency", () => {
   let vault: FakeVault;
   let service: TaskService;
   let series: RecurrenceSeriesService;
+  function savedIds() {
+    return [...vault.adapter.files].filter(([path]) => path.startsWith("todo/tasks/")).map(([, raw]) => markdownProperties(raw).id);
+  }
 
   beforeEach(async () => {
     vault = new FakeVault();
@@ -116,101 +21,62 @@ describe("TaskService concurrency and reload", () => {
     await service.init();
   });
 
-  it("adopts external additions, updates and deletions without writing any files", async () => {
-    const old = await service.create({ title: "Old", tags: ["before"] });
-    await service.create({ title: "Removed remotely" });
-    const synced = createTask({ ...old, title: "Synced", tags: ["after"], isCompleted: true });
-    const added = createTask({ title: "Added remotely" });
-    const raw = database([synced, added]);
-    vault.adapter.files.set(DATABASE, raw);
-    const write = vi.spyOn(vault.adapter, "write");
-
-    await expect(service.reloadFromDisk()).resolves.toEqual({ status: "reloaded" });
-
-    expect(service.getAll()).toEqual([synced, added]);
-    expect(service.hasUnsavedChanges()).toBe(false);
-    expect(write).not.toHaveBeenCalled();
-    expect(vault.adapter.files.get(DATABASE)).toBe(raw);
-
-    // A later initialization must not revive the pre-reload storage cache.
-    await service.init();
-    expect(service.getAll()).toEqual([synced, added]);
+  it("adopts external task additions and updates without writing them back", async () => {
+    const local = await service.create({ id: "local", title: "Local" });
+    const remote = createTask({ id: "remote", title: "Remote" });
+    const localPath = taskPath(local);
+    vault.adapter.files.set(localPath, updateMarkdownProperties(vault.adapter.files.get(localPath)!, { title: "Updated" }));
+    vault.adapter.files.set(taskPath(remote), taskMarkdown(remote));
+    expect(await service.reloadFromDisk()).toEqual({ status: "reloaded" });
+    expect(service.getById(local.id)?.title).toBe("Updated");
+    expect(service.getById(remote.id)?.title).toBe("Remote");
   });
 
-  it("ignores local write echoes, metadata changes and JSON object key order", async () => {
-    const task = await service.create({ title: "Same data" });
-    const write = vi.spyOn(vault.adapter, "write");
-    await expect(service.reloadFromDisk()).resolves.toEqual({ status: "unchanged" });
-
-    const reordered = Object.fromEntries(Object.entries(task).reverse());
-    vault.adapter.files.set(DATABASE, JSON.stringify({
-      meta: { dataVersion: 1, lastModified: "2099-01-01T00:00:00.000Z" },
-      data: { tasks: [reordered], schemaVersion: CURRENT_TASK_SCHEMA_VERSION },
-    }));
-    await expect(service.reloadFromDisk()).resolves.toEqual({ status: "unchanged" });
-    expect(service.getById(task.id)).toBe(task);
-    expect(write).not.toHaveBeenCalled();
+  it("defers external reload while local edits are unsaved", async () => {
+    const task = await service.create({ id: "local", title: "Local" });
+    task.title = "Unsaved";
+    expect(service.hasUnsavedChanges()).toBe(true);
+    expect(await service.reloadFromDisk()).toEqual({ status: "deferred", reason: "unsaved-changes" });
   });
 
-  it("preserves tasks while the database is temporarily missing", async () => {
-    const task = await service.create({ title: "Keep me" });
-    vault.adapter.files.delete(DATABASE);
-    const write = vi.spyOn(vault.adapter, "write");
-
-    await expect(service.reloadFromDisk()).resolves.toEqual({ status: "missing" });
-    expect(service.getById(task.id)).toBe(task);
-    expect(write).not.toHaveBeenCalled();
+  it("keeps queue usable after concurrent create calls", async () => {
+    await Promise.all([
+      service.create({ id: "one", title: "One" }),
+      service.create({ id: "two", title: "Two" }),
+      service.create({ id: "three", title: "Three" }),
+    ]);
+    expect(service.getAll().map((task) => task.id)).toEqual(["one", "two", "three"]);
+    expect([...vault.adapter.files.keys()].filter((path) => path.startsWith("todo/tasks/"))).toHaveLength(3);
   });
 
-  it("treats a never-created empty task database as unchanged", async () => {
-    const freshVault = new FakeVault();
-    const freshService = new TaskService(freshVault as never, "todo");
-    await freshService.init();
-
-    await expect(freshService.reloadFromDisk()).resolves.toEqual({ status: "unchanged" });
-    expect(freshVault.adapter.files.has(DATABASE)).toBe(false);
+  it("takes a daily snapshot before deleting task notes", async () => {
+    const first = await service.create({ id: "first", title: "First task" });
+    const firstPath = taskPath(first);
+    const beforeDelete = vault.adapter.files.get(firstPath)!;
+    await service.clearAll();
+    const backupPrefix = "todo/backups/";
+    const backup = [...vault.adapter.files.entries()].find(([path]) => path.startsWith(backupPrefix));
+    expect(backup?.[1]).toBe(beforeDelete);
+    expect(vault.adapter.files.has(firstPath)).toBe(false);
   });
 
-  it.each([
-    "{ invalid json",
-    JSON.stringify({ data: null }),
-    JSON.stringify({ data: { tasks: [{ id: "invalid" }] } }),
-    database([], CURRENT_TASK_SCHEMA_VERSION + 1),
-  ])("rejects invalid snapshots without changing memory and keeps the queue usable: %s", async (raw) => {
-    const task = await service.create({ title: "Valid local task" });
-    vault.adapter.files.set(DATABASE, raw);
-
-    await expect(service.reloadFromDisk()).rejects.toThrow();
-    expect(service.getById(task.id)).toBe(task);
-    expect(vault.adapter.files.get(DATABASE)).toBe(raw);
-    expect(service.hasUnsavedChanges()).toBe(false);
-
-    vault.adapter.files.set(DATABASE, database([task]));
-    await service.update(task.id, { note: "Queue recovered" });
-    expect(service.getById(task.id)?.note).toBe("Queue recovered");
+  it("preserves task notes and unknown frontmatter when updating properties", async () => {
+    const task = await service.create({ id: "note", title: "Note", note: "## Details\n\nKeep this." });
+    const path = taskPath(task);
+    vault.adapter.files.set(path, `${updateMarkdownProperties(vault.adapter.files.get(path)!, { customAgentField: "keep" })}\n`);
+    expect(await service.reloadFromDisk()).toEqual({ status: "reloaded" });
+    await service.update(task.id, { isImportant: true });
+    const properties = markdownProperties(vault.adapter.files.get(path)!);
+    expect(properties.customAgentField).toBe("keep");
+    expect(vault.adapter.files.get(path)).toContain("## Details");
   });
 
-  it("migrates old snapshots only in memory without generating recurrence instances", async () => {
-    const template = createTask({
-      id: "legacy",
-      recurrence: "daily",
-      recurrenceGroupId: "legacy-series",
-      isRecurrenceSource: true,
-      isRecurrenceTemplate: true,
-    });
-    const raw = JSON.stringify({ data: { tasks: [{ ...template, myDayDate: "2024-04-05", isMyDay: true }] } });
-    vault.adapter.files.set(DATABASE, raw);
-    const write = vi.spyOn(vault.adapter, "write");
-
-    await expect(service.reloadFromDisk()).resolves.toEqual({ status: "reloaded" });
-
-    expect(service.getAllIncludingDeleted()).toHaveLength(1);
-    expect(service.getById(template.id)?.startDate).toBe("2024-04-05T07:00:00");
-    expect(service.getById(template.id)).not.toHaveProperty("myDayDate");
-    expect(series.getAll()).toEqual([]);
-    expect(service.hasUnsavedChanges()).toBe(false);
-    expect(write).not.toHaveBeenCalled();
-    expect(vault.adapter.files.get(DATABASE)).toBe(raw);
+  it("reloads a task after an external property edit", async () => {
+    const task = await service.create({ id: "external", title: "Before" });
+    const path = taskPath(task);
+    vault.adapter.files.set(path, updateMarkdownProperties(taskMarkdown({ ...task, title: "Before" }), { title: "After" }));
+    expect(await service.reloadFromDisk()).toEqual({ status: "reloaded" });
+    expect(service.getById(task.id)?.title).toBe("After");
   });
 
   it("serializes whole create operations before they mutate the task array", async () => {
@@ -223,8 +89,7 @@ describe("TaskService concurrency and reload", () => {
     pause.release();
 
     await Promise.all([first, second]);
-    const stored = JSON.parse(vault.adapter.files.get(DATABASE)!);
-    expect(stored.data.tasks.map((task: Task) => task.id)).toEqual(["first", "second"]);
+    expect(savedIds()).toEqual(["first", "second"]);
     expect(service.hasUnsavedChanges()).toBe(false);
   });
 
@@ -264,7 +129,7 @@ describe("TaskService concurrency and reload", () => {
 
   it("applies an edit queued during reload to the newly loaded task", async () => {
     const task = await service.create({ title: "Before" });
-    vault.adapter.files.set(DATABASE, database([{ ...task, title: "Remote title" }]));
+    vault.adapter.files.set(taskPath(task), taskMarkdown({ ...task, title: "Remote title" }));
     const pause = vault.adapter.pauseRead();
     const reload = service.reloadFromDisk();
     await pause.started;
@@ -307,7 +172,7 @@ describe("TaskService concurrency and reload", () => {
     const task = await service.create({
       title: "Recurring", startDate: "2099-01-01T09:00:00", dueDate: "2099-01-01T10:00:00",
     });
-    const pause = vault.adapter.pauseWrite("todo/recurrence-series.json");
+    const pause = vault.adapter.pauseWrite("todo/recurrence-series/");
     const recurrence = service.setRecurrence(task.id, "daily");
     await pause.started;
 
@@ -336,11 +201,11 @@ describe("TaskService concurrency and reload", () => {
 
     await expect(service.reloadFromDisk()).resolves.toEqual({ status: "deferred", reason: "unsaved-changes" });
     expect(read).not.toHaveBeenCalled();
-    expect(JSON.parse(vault.adapter.files.get(DATABASE)!).data.tasks[0].title).toBe("Before");
+    expect(markdownProperties(vault.adapter.files.get(taskPath(task))!).title).toBe("Before");
 
     await service.retrySave();
     expect(service.hasUnsavedChanges()).toBe(false);
-    expect(JSON.parse(vault.adapter.files.get(DATABASE)!).data.tasks[0].title).toBe("Unsaved local edit");
+    expect(markdownProperties(vault.adapter.files.get(taskPath(task))!).title).toBe("Unsaved local edit");
     await expect(service.reloadFromDisk()).resolves.toEqual({ status: "unchanged" });
   });
 
@@ -350,15 +215,16 @@ describe("TaskService concurrency and reload", () => {
 
     await service.create({ id: "next", title: "Next create" });
 
-    expect(JSON.parse(vault.adapter.files.get(DATABASE)!).data.tasks.map((task: Task) => task.id))
+    expect(savedIds())
       .toEqual(["failed", "next"]);
     expect(service.hasUnsavedChanges()).toBe(false);
   });
 
   it("rejects a stale reload snapshot if an exposed task reference changes during the read", async () => {
     const task = await service.create({ title: "Before" });
-    const raw = database([{ ...task, title: "Remote" }]);
-    vault.adapter.files.set(DATABASE, raw);
+    const raw = taskMarkdown({ ...task, title: "Remote" });
+    const originalPath = taskPath(task);
+    vault.adapter.files.set(originalPath, raw);
     const pause = vault.adapter.pauseRead();
     const reload = service.reloadFromDisk();
     await pause.started;
@@ -368,7 +234,7 @@ describe("TaskService concurrency and reload", () => {
 
     await expect(reload).resolves.toEqual({ status: "deferred", reason: "unsaved-changes" });
     expect(service.getById(task.id)?.title).toBe("Unsaved reference edit");
-    expect(vault.adapter.files.get(DATABASE)).toBe(raw);
+    expect(vault.adapter.files.get(originalPath)).toBe(raw);
   });
 
   it("persists a stable snapshot and detects reference edits made while awaiting a backup", async () => {
@@ -381,7 +247,7 @@ describe("TaskService concurrency and reload", () => {
     pause.release();
     await update;
 
-    expect(JSON.parse(vault.adapter.files.get(DATABASE)!).data.tasks[0].tags).toEqual(["before"]);
+    expect(markdownProperties(vault.adapter.files.get(taskPath(task))!).domainTags).toEqual(["[[tags/before--before|before]]"]);
     expect(service.getById(task.id)?.tags).toEqual(["before", "during-backup"]);
     expect(service.hasUnsavedChanges()).toBe(true);
     await expect(service.reloadFromDisk()).resolves.toEqual({ status: "deferred", reason: "unsaved-changes" });

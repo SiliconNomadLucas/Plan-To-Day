@@ -1,63 +1,10 @@
+import { FakeVault } from "./helpers/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTask } from "../src/models/Task";
 import { RecurrenceSeriesService } from "../src/services/RecurrenceSeriesService";
 import { TaskService } from "../src/services/TaskService";
 import { extractLocalDate } from "../src/utils/recurrence";
-
-class FakeAdapter {
-  files = new Map<string, string>();
-
-  async exists(path: string): Promise<boolean> {
-    return this.files.has(path);
-  }
-
-  async read(path: string): Promise<string> {
-    return this.files.get(path) ?? "";
-  }
-
-  async write(path: string, content: string): Promise<void> {
-    this.files.set(path, content);
-  }
-
-  async remove(path: string): Promise<void> {
-    this.files.delete(path);
-  }
-
-  async list(path: string): Promise<{ files: string[]; folders: string[] }> {
-    const prefix = `${path}/`;
-    return {
-      files: [...this.files.keys()]
-        .filter((file) => file.startsWith(prefix))
-        .map((file) => file.slice(prefix.length)),
-      folders: [],
-    };
-  }
-}
-
-class FakeVault {
-  adapter = new FakeAdapter();
-  folders = new Set<string>();
-
-  async createFolder(path: string): Promise<void> {
-    this.folders.add(path);
-  }
-
-  getAbstractFileByPath(path: string): { path: string } | null {
-    return this.adapter.files.has(path) ? { path } : null;
-  }
-
-  async read(file: { path: string }): Promise<string> {
-    return this.adapter.read(file.path);
-  }
-
-  async create(path: string, content: string): Promise<void> {
-    await this.adapter.write(path, content);
-  }
-
-  async modify(file: { path: string }, content: string): Promise<void> {
-    await this.adapter.write(file.path, content);
-  }
-}
+import { markdownProperties, taskMarkdown, taskPath } from "./helpers/markdown";
 
 describe("recurrence service integration", () => {
   let vault: FakeVault;
@@ -89,12 +36,12 @@ describe("recurrence service integration", () => {
 
     const template = tasks.getSources()[0];
     const instances = tasks.getGroupInstances(template.recurrenceGroupId!);
-    const persistedSeries = JSON.parse(vault.adapter.files.get("todo/recurrence-series.json")!);
+    const seriesPath = [...vault.adapter.files.keys()].find((path) => path.includes("/recurrence-series/"))!;
+    const persistedSeries = markdownProperties(vault.adapter.files.get(seriesPath)!);
     expect(template.isRecurrenceTemplate).toBe(true);
     expect(instances.length).toBeGreaterThan(1);
     expect(instances[0].dueDate).toBe("2026-11-09T10:00:00");
-    expect(persistedSeries.data.series).toHaveLength(1);
-    expect(persistedSeries.data.series[0].rule).toBe("daily");
+    expect(persistedSeries.rule).toBe("daily");
   });
 
   it("honors the recurrence end date while generating instances", async () => {
@@ -316,7 +263,7 @@ describe("recurrence service integration", () => {
     expect(series.get(groupId)).toBeUndefined();
   });
 
-  it("migrates a legacy recurrence source once and persists its series", async () => {
+  it("does not import recurrence data from the legacy JSON database", async () => {
     const legacySource = createTask({
       id: "legacy-source",
       title: "Legacy daily",
@@ -327,26 +274,55 @@ describe("recurrence service integration", () => {
       startDate: "2026-11-09T09:00:00",
       dueDate: "2026-11-09T10:00:00",
     });
-    vault.adapter.files.set("todo/database.json", JSON.stringify({
+    const original = JSON.stringify({
       meta: { dataVersion: 1, lastModified: "2026-11-09T00:00:00.000Z" },
       data: { schemaVersion: 4, tasks: [legacySource] },
-    }));
+    });
+    vault.adapter.files.set("todo/database.json", original);
     const migratedTasks = new TaskService(vault as never, "todo", series);
 
     await migratedTasks.init();
 
-    expect(migratedTasks.getById("legacy-source")?.isRecurrenceTemplate).toBe(true);
-    expect(migratedTasks.getGroupInstances("legacy-series"))
-      .toContainEqual(expect.objectContaining({ title: "Legacy daily", isRecurrenceTemplate: false }));
-    expect(series.get("legacy-series")?.rule).toBe("daily");
+    expect(migratedTasks.getById("legacy-source")).toBeUndefined();
+    expect(series.get("legacy-series")).toBeUndefined();
+    expect(vault.adapter.files.get("todo/database.json")).toBe(original);
+  });
 
-    const instanceIds = migratedTasks.getGroupInstances("legacy-series").map((task) => task.id);
+  it("reloads task and series notes with stable recurrence relationships", async () => {
+    const source = createTask({
+      id: "source-note", title: "Series source", recurrence: "daily", recurrenceGroupId: "series-note",
+      isRecurrenceSource: true, isRecurrenceTemplate: true, startDate: "2026-11-09T09:00:00",
+      dueDate: "2026-11-09T10:00:00",
+    });
+    const instance = createTask({
+      id: "instance-note", title: "Series source", recurrence: "daily", recurrenceGroupId: "series-note",
+      startDate: "2026-11-09T09:00:00", dueDate: "2026-11-09T10:00:00",
+    });
+    vault.adapter.files.set(taskPath(source), taskMarkdown(source));
+    vault.adapter.files.set(taskPath(instance), taskMarkdown(instance));
     const reloadedSeries = new RecurrenceSeriesService(vault as never, "todo");
+    const seriesPath = "todo/recurrence-series/Daily--series-note.md";
+    vault.adapter.files.set(seriesPath, [
+      "---",
+      "type: plan-to-day/recurrence-series",
+      'id: "series-note"',
+      'rule: "daily"',
+      'startDate: "2026-11-09"',
+      "endDate: null",
+      'title: "Series source"',
+      'list: ""',
+      "domainTags: []",
+      "isImportant: false",
+      'createdAt: "2026-11-09T00:00:00.000Z"',
+      'updatedAt: "2026-11-09T00:00:00.000Z"',
+      "---",
+      "",
+    ].join("\n"));
     await reloadedSeries.init();
     const reloadedTasks = new TaskService(vault as never, "todo", reloadedSeries);
     await reloadedTasks.init();
 
-    expect(reloadedTasks.getGroupInstances("legacy-series").map((task) => task.id)).toEqual(instanceIds);
-    expect(reloadedSeries.getAll()).toHaveLength(1);
+    expect(reloadedTasks.getById("instance-note")?.recurrenceGroupId).toBe("series-note");
+    expect(reloadedSeries.get("series-note")?.rule).toBe("daily");
   });
 });
